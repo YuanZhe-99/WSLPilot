@@ -2,12 +2,14 @@ package scheduler
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -190,16 +192,57 @@ func (s *Service) History(id string, limit int) []Record {
 	return rs
 }
 
+const historyLogMax = 2 << 20 // 2 MiB hard cap per plan history file
+
 func (s *Service) appendHistory(id string, r Record) {
 	p := s.Store.Path("history/" + id + ".jsonl")
-	os.MkdirAll(filepath.Dir(p), 0o755)
-	f, err := os.OpenFile(p, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	b, _ := json.Marshal(r)
+	appendBoundedHistory(p, append(b, '\n'), historyLogMax)
+}
+
+func appendBoundedHistory(path string, line []byte, maxBytes int64) {
+	os.MkdirAll(filepath.Dir(path), 0o755)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
 	if err != nil {
 		return
 	}
 	defer f.Close()
-	b, _ := json.Marshal(r)
-	f.Write(append(b, '\n'))
+	info, err := f.Stat()
+	if err != nil {
+		return
+	}
+	size := info.Size()
+	if maxBytes > 0 && int64(len(line)) >= maxBytes {
+		_, _ = f.Seek(0, io.SeekStart)
+		_ = f.Truncate(0)
+		_, _ = f.Write(line[int64(len(line))-maxBytes:])
+		return
+	}
+	if maxBytes > 0 && size+int64(len(line)) > maxBytes {
+		target := min(maxBytes/2, maxBytes-int64(len(line)))
+		var tail []byte
+		if target > 0 {
+			start := max(size-target, 0)
+			if _, err := f.Seek(start, io.SeekStart); err == nil {
+				tail, _ = io.ReadAll(f)
+				if start > 0 {
+					if i := bytes.IndexByte(tail, '\n'); i >= 0 {
+						tail = tail[i+1:]
+					} else {
+						tail = nil
+					}
+				}
+			}
+		}
+		_, _ = f.Seek(0, io.SeekStart)
+		_ = f.Truncate(0)
+		_, _ = f.Write(tail)
+		_, _ = f.Write(line)
+		return
+	}
+	if _, err := f.Seek(0, io.SeekEnd); err == nil {
+		_, _ = f.Write(line)
+	}
 }
 
 // Due returns the enabled plans whose next run (or retry) has come.

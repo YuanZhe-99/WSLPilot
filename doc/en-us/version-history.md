@@ -1,5 +1,15 @@
 # Version history
 
+## 0.1.6
+
+Released 2026-11-27. Tested with MyGo v0.10.0 on Windows 11 ARM64.
+
+- Bound all persistent log files in place: `logs/agent.log` (`wslpilot-agent`), `logs/audit.jsonl`
+  (`internal/jobs`) and `history/<id>.jsonl` (`internal/scheduler`) now trim oldest lines in place
+  at a hard 2 MiB cap (removing legacy `agent.log.1`), preventing unbounded growth during long
+  `watch` runs.
+- MyGo v0.10.0 (updated from v0.8.3).
+
 ## 0.1.5
 
 Released 2026-11-09. Tested with WSL 3.0.3.0, WSLc 3.0.3.0 and MyGo v0.8.3 on Windows 11 ARM64.

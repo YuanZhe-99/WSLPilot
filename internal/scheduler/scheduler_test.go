@@ -166,3 +166,18 @@ func TestEncryptedPlanRepository(t *testing.T) {
 		t.Error("plain password stored in the plan")
 	}
 }
+
+func TestHistoryLogCapsSize(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "history.jsonl")
+	for i := 0; i < 12; i++ {
+		appendBoundedHistory(p, []byte(`{"result":"ok","detail":"0123456789abcdef"}`+"\n"), 160)
+	}
+	appendBoundedHistory(p, []byte(`{"result":"newest"}`+"\n"), 160)
+	data, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data) > 160 || !bytes.Contains(data, []byte(`"result":"newest"`)) {
+		t.Fatalf("history.jsonl size=%d content=%q", len(data), string(data))
+	}
+}

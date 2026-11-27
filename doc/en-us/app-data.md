@@ -27,9 +27,9 @@ and never rewrites it.
 
 | Path | Content |
 |---|---|
-| `history/<plan id>.jsonl` | one record per plan run: `start`, `end`, `result`, `items`, `expired`, `attempt` |
-| `logs/audit.jsonl` | destructive actions: `time`, `action` (e.g. `wsl.unregister`), `target`, `detail`, `result` |
-| `logs/agent.log` | wslpilot-agent's log, rotated at 1 MiB |
+| `history/<plan id>.jsonl` | one record per plan run: `start`, `end`, `result`, `items`, `expired`, `attempt` (capped at 2 MiB in place) |
+| `logs/audit.jsonl` | destructive actions: `time`, `action` (e.g. `wsl.unregister`), `target`, `detail`, `result` (capped at 2 MiB in place) |
+| `logs/agent.log` | wslpilot-agent's log, capped at 2 MiB in place |
 | `locks/scheduler.lock` | process ID and time of the process running plans |
 
 ## Files outside the app data

@@ -249,9 +249,13 @@ type AuditEntry struct {
 	Result string    `json:"result"` // "ok" or the error text
 }
 
-// Audit appends a destructive action and its result to AuditPath.
-// Side effects: creates the log file's directory. Errors writing the log
-// are ignored: auditing never blocks the user's action.
+const auditLogMax = 2 << 20 // 2 MiB hard cap on audit.jsonl
+
+// Audit appends a destructive action and its result to AuditPath, keeping the
+// file bounded to auditLogMax bytes.
+// Side effects: creates the log file's directory and trims oldest lines when
+// AuditPath exceeds auditLogMax. Errors writing the log are ignored: auditing
+// never blocks the user's action.
 func (m *Manager) Audit(action, target, detail string, err error) {
 	if m.AuditPath == "" {
 		return
@@ -263,13 +267,54 @@ func (m *Manager) Audit(action, target, detail string, err error) {
 	b, _ := json.Marshal(e)
 	m.auditM.Lock()
 	defer m.auditM.Unlock()
-	os.MkdirAll(filepath.Dir(m.AuditPath), 0o755)
-	f, ferr := os.OpenFile(m.AuditPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-	if ferr != nil {
+	appendBoundedLine(m.AuditPath, append(b, '\n'), auditLogMax)
+}
+
+// appendBoundedLine appends line to path (creating parent directories as
+// needed) and trims oldest lines in place when the file would exceed maxBytes.
+func appendBoundedLine(path string, line []byte, maxBytes int64) {
+	os.MkdirAll(filepath.Dir(path), 0o755)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
 		return
 	}
-	f.Write(append(b, '\n'))
-	f.Close()
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return
+	}
+	size := info.Size()
+	if maxBytes > 0 && int64(len(line)) >= maxBytes {
+		_, _ = f.Seek(0, io.SeekStart)
+		_ = f.Truncate(0)
+		_, _ = f.Write(line[int64(len(line))-maxBytes:])
+		return
+	}
+	if maxBytes > 0 && size+int64(len(line)) > maxBytes {
+		target := min(maxBytes/2, maxBytes-int64(len(line)))
+		var tail []byte
+		if target > 0 {
+			start := max(size-target, 0)
+			if _, err := f.Seek(start, io.SeekStart); err == nil {
+				tail, _ = io.ReadAll(f)
+				if start > 0 {
+					if i := bytes.IndexByte(tail, '\n'); i >= 0 {
+						tail = tail[i+1:]
+					} else {
+						tail = nil
+					}
+				}
+			}
+		}
+		_, _ = f.Seek(0, io.SeekStart)
+		_ = f.Truncate(0)
+		_, _ = f.Write(tail)
+		_, _ = f.Write(line)
+		return
+	}
+	if _, err := f.Seek(0, io.SeekEnd); err == nil {
+		_, _ = f.Write(line)
+	}
 }
 
 // ProgressWriter counts bytes written through it and reports the fraction

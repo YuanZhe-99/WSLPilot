@@ -25,9 +25,9 @@ WSLPilot 只保存自身的元数据（行为契约：状态归上游所有）�
 
 | 路径 | 内容 |
 |---|---|
-| `history/<plan id>.jsonl` | 每次计划运行一条记录：`start`、`end`、`result`、`items`、`expired`、`attempt` |
-| `logs/audit.jsonl` | 破坏性操作：`time`、`action`（例如 `wsl.unregister`）、`target`、`detail`、`result` |
-| `logs/agent.log` | wslpilot-agent 的日志，超过 1 MiB 时轮转 |
+| `history/<plan id>.jsonl` | 每次计划运行一条记录：`start`、`end`、`result`、`items`、`expired`、`attempt`（原地限制上限为 2 MiB） |
+| `logs/audit.jsonl` | 破坏性操作：`time`、`action`（例如 `wsl.unregister`）、`target`、`detail`、`result`（原地限制上限为 2 MiB） |
+| `logs/agent.log` | wslpilot-agent 的日志，原地限制上限为 2 MiB |
 | `locks/scheduler.lock` | 正在运行计划的进程 ID 与时间 |
 
 ## 应用数据之外的文件

@@ -38,6 +38,21 @@ func TestJobStates(t *testing.T) {
 	}
 }
 
+func TestAuditLogCapsSize(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "audit.jsonl")
+	for i := 0; i < 12; i++ {
+		appendBoundedLine(p, []byte(`{"action":"test","target":"item-0123456789abcdef"}`+"\n"), 180)
+	}
+	appendBoundedLine(p, []byte(`{"action":"newest","target":"t"}`+"\n"), 180)
+	data, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data) > 180 || !strings.Contains(string(data), `"action":"newest"`) {
+		t.Fatalf("audit.jsonl size=%d content=%q", len(data), string(data))
+	}
+}
+
 func TestFormatBytes(t *testing.T) {
 	for n, want := range map[int64]string{5: "5 B", 1536: "1.5 KiB", 3 << 30: "3.0 GiB"} {
 		if got := FormatBytes(n); got != want {

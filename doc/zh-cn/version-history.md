@@ -1,5 +1,13 @@
 # 版本历史
 
+## 0.1.6
+
+2026-11-27 发布。在 Windows 11 ARM64 上基于 MyGo v0.10.0 测试。
+
+- 为所有持久化日志文件添加原地大小上限：`logs/agent.log`（`wslpilot-agent`）、`logs/audit.jsonl`
+  （`internal/jobs`）和 `history/<id>.jsonl`（`internal/scheduler`）现在严格限制为最大 2 MiB，超出时原地裁剪最旧行（并清理遗留的 `agent.log.1`），防止后台 `watch` 长时间运行时日志无限增长。
+- MyGo v0.10.0（由 v0.8.3 更新）。
+
 ## 0.1.5
 
 2026-11-09 发布。在 Windows 11 ARM64 上基于 WSL 3.0.3.0、WSLc 3.0.3.0 与 MyGo v0.8.3 测试。
