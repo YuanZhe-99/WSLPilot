@@ -3,7 +3,7 @@
 ## 环境
 
 - 已安装 WSL 的 Windows 11 x64 或 ARM64（`wsl --version` 必须可用）。
-- Go 1.27.3 或更高（`go.mod` 中的 `go` 指令；较新的工具链会自动下载）。
+- Go 1.27.4 或更高（`go.mod` 中的 `go` 指令；较新的工具链会自动下载）。
 - 无 cgo、无 C 工具链、无 Node 或 Bun：界面为 MyGo 原生 UI。
 
 MyGo CLI 是模块工具：`go tool mygo` 运行 `go.mod` 固定的版本。

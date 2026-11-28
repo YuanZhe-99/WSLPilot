@@ -1,5 +1,11 @@
 # Version history
 
+## 0.1.7
+
+Released 2026-11-27.
+
+- Toolchain: updated Go directive in `go.mod` from 1.27.3 to 1.27.4 (fixes stdlib `GO-2026-6859`).
+
 ## 0.1.6
 
 Released 2026-11-27. Tested with MyGo v0.10.0 on Windows 11 ARM64.

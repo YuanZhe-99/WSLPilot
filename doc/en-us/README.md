@@ -28,8 +28,8 @@ written in Go with [MyGo](https://github.com/egoist/mygo)'s native UI. It drives
 
 | Component | Version | Source of truth |
 |---|---|---|
-| Go | 1.27.3 | `go.mod` |
-| MyGo | v0.8.1 | `go.mod` |
-| WSLPilot | 0.1.4 | `internal/version`, `mygo.json` |
+| Go | 1.27.4 | `go.mod` |
+| MyGo | v0.10.0 | `go.mod` |
+| WSLPilot | 0.1.7 | `internal/version`, `mygo.json` |
 | WSL (tested, not bundled) | 3.0.3.0 | `internal/upstream/tested.json`, `upstream.md` |
 | WSLc (tested, not bundled) | 3.0.3.0 | `upstream.md` |

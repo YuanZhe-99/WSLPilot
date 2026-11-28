@@ -3,7 +3,7 @@
 ## Environment
 
 - Windows 11 x64 or ARM64 with WSL installed (`wsl --version` must work).
-- Go 1.27.3 or later (the `go` directive in `go.mod`; newer toolchains download it automatically).
+- Go 1.27.4 or later (the `go` directive in `go.mod`; newer toolchains download it automatically).
 - No cgo, no C toolchain, no Node or Bun: the interface is MyGo native UI.
 
 The MyGo CLI is a module tool: `go tool mygo` runs the version pinned in `go.mod`.
