@@ -81,8 +81,8 @@ type Host interface {
 
 // Term is a running terminal session.
 type Term interface {
-	// View draws the terminal.
-	View(c *ui.Context) ui.Element
+	// View draws the terminal; it fills what its parent gives it.
+	View() ui.Element
 	// Done reports whether the program exited.
 	Done() bool
 	// Close ends the program.

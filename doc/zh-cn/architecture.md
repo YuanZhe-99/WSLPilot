@@ -28,8 +28,9 @@ gui, cmd  →  core  →  domain packages  →  adapters (wsl, wslc)  →  proce
 ## 横切规则
 
 - **状态归上游所有。** 发行版、容器、镜像、网络与 Volume 始终从 CLI 读回。WSLPilot 只持久化自身元数据（[app-data.md](app-data.md)）。
-- **UI 线程。** 视图是 `gui.App` 状态的函数。命令在 goroutine（`App.async`）或任务（`internal/jobs`）中运行，
-  通过窗口的 `Update` 发布结果；视图不做 I/O。
+- **UI 线程。** 视图只构建一次（MyGo 1.0），通过 signal 跟随 `gui.App` 的状态：加载的数据放在普通字段中，由 `rev` signal 发布；
+  控件的值放在 signal 中。命令在 goroutine（`App.async`）或任务（`internal/jobs`）中运行，并通过窗口的 `Update` 发布结果；
+  视图不做 I/O，构建期间也不写入 signal。
 - **危险操作**统一经过一个确认对话框：提供“先备份”（默认勾选），可能要求输入对象名称，并写入审计日志。
 - **长操作即任务**：进度、取消、日志、最终状态，耗时较长时发送通知。
 - **本地化。** 界面字符串来自 `locales/*.json`（ARB），经生成的 `locales` 包调用；其中大部分以 `locales/messages.tsv`

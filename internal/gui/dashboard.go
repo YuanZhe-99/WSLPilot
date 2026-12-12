@@ -1,9 +1,10 @@
 package gui
 
 import (
-	"context"
+	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/YuanZhe-99/WSLPilot/internal/jobs"
@@ -12,68 +13,70 @@ import (
 	L "github.com/YuanZhe-99/WSLPilot/locales"
 )
 
-// dashboard shows what WSLPilot found (doc/en-us/gui.md, "Dashboard"):
-// three stat cards, disk usage, activity and quick actions, as the design.
-func (a *App) dashboard(c *ui.Context) {
-	sub := L.DashChecking()
-	if r := a.report; r != nil && !a.probing {
-		sub = L.DashCheckedAt(r.At.Local().Format("15:04"))
-	}
-	a.head(c, paneHead{icon: iconDashboard, title: L.NavDashboard(), sub: sub, actions: func() {
-		if actionButton(c, iconRefresh, L.DashRefresh(), false).Disabled(a.probing).Clicked() {
+// dashboard is the overview: four figures, disk usage on one scale,
+// activity, what runs now and quick starts.
+func (a *App) dashboard() {
+	a.head(paneHead{title: L.NavDashboard(), sub: func() string {
+		a.rev.Get()
+		r := a.report
+		if r == nil || a.probing {
+			return L.DashChecking()
+		}
+		parts := []string{L.DashCheckedAt(r.At.Local().Format("15:04"))}
+		if r.HasWSL() {
+			parts = append(parts, "WSL "+r.WSL.WSL)
+			if r.WSL.Kernel != "" {
+				parts = append(parts, L.DashKernel(r.WSL.Kernel))
+			}
+		}
+		return strings.Join(parts, " · ")
+	}, actions: func() {
+		button(iconRefresh, L.DashRefresh(), false, func() {
 			a.Refresh()
-			a.wsl.loaded, a.ctr.loaded, a.vol.loaded, a.cmp.loaded = false, false, false, false
-		}
-		if a.host != nil && a.host.UpdatesEnabled() {
-			if actionButton(c, iconArrowUp, L.UpdCheckNow(), true).Clicked() {
-				a.OpenUpdates()
+			a.wsl.loaded, a.ctr.loaded, a.vol.loaded, a.cmp.loaded, a.bk.loaded = false, false, false, false, false
+			a.bk.plansLoaded = false
+		}).Disabled(func() bool { a.rev.Get(); return a.probing })
+		ui.PrimaryButton(L.DashNew()).Menu(func(m *ui.Menu) {
+			m.Item(L.DashInstallDistro()).OnClick(func() { a.show(PageWSL); a.openInstall() })
+			if a.report != nil && a.report.HasWSLc() {
+				m.Item(L.DashRunContainer()).OnClick(func() { a.show(PageWSLc); a.openRun("") })
+				m.Item(L.VolNew()).OnClick(func() { a.show(PageVolumes); a.openVolDialog("create", "") })
 			}
-		}
+			if a.k.Compose != nil {
+				m.Item(L.CmpAdd()).OnClick(func() { a.show(PageCompose); a.openComposeDialog("add") })
+			}
+			m.Item(L.BkNewPlan()).OnClick(func() { a.show(PageBackups); a.bk.view.Set(1); a.editPlan(nil) })
+		})
 	}})
-	r := a.report
-	if r == nil {
-		body(c, func() {
-			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-				ui.Spinner(c)
-				muted(c, L.DashChecking())
+	body(true, func() {
+		ui.Dynamic(func() {
+			a.rev.Get()
+			r := a.report
+			if r == nil {
+				spinnerLine(L.DashChecking())
+				return
+			}
+			a.dashLoad()
+			if r.HasWSL() && upstream.NewerThanTested(r.WSL.WSL) {
+				callout(toneWarn, iconAlert, L.DashUntested(r.WSL.WSL), nil)
+			}
+			if !r.HasWSL() {
+				callout(toneBad, iconAlert, L.DashNoWSL(), nil)
+			}
+			ui.Box().Style(fill, s.Columns(s.Repeat(4, s.Fr(1))), s.Gap(sp4)).Children(func() {
+				a.kpiDistros()
+				a.kpiContainers()
+				a.kpiCompose()
+				a.kpiBackups()
 			})
-		})
-		return
-	}
-	a.dashLoad()
-	scrollBody(c, func() {
-		if r.HasWSL() && upstream.NewerThanTested(r.WSL.WSL) {
-			callout(c, "untested", toneWarn, iconAlert, L.DashUntested(r.WSL.WSL), nil)
-		}
-		ui.Row(c.Key("stats")).FillWidth().Gap(16).AlignItems(ui.Stretch).Children(func() {
-			a.statWSL(c)
-			a.statContainers(c)
-			a.statCompose(c)
-		})
-		ui.Row(c.Key("mid")).FillWidth().Gap(16).AlignItems(ui.Start).Children(func() {
-			ui.Column(c).Grow(3).Basis(0).MinWidth(0).Children(func() { a.diskCard(c) })
-			ui.Column(c).Grow(2).Basis(0).MinWidth(0).Children(func() { a.activityCard(c) })
-		})
-		actions(c, func() {
-			if d, ok := a.defaultDistro(); ok {
-				if actionButton(c, iconTerminal, L.DashOpenTerminal(d.Name), false).Clicked() {
-					a.openTerminal(d.Name, []string{"wsl.exe", "--distribution", d.Name, "--cd", "~"})
-				}
-			}
-			if actionButton(c, iconPlus, L.DashInstallDistro(), false).Clicked() {
-				a.page = PageWSL
-				a.openInstall()
-			}
-			if r.HasWSLc() {
-				if actionButton(c, iconPlay, L.DashRunContainer(), false).Clicked() {
-					a.page = PageWSLc
-					a.openRun("")
-				}
-				if actionButton(c, iconUpload, L.DashImportTar(), false).Clicked() {
-					a.page = PageVolumes
-					a.vol.in, a.vol.dlg = volInput{newVolume: true, driver: "guest"}, "import"
-				}
-			}
+			ui.Row().Style(fill, s.Gap(sp4), s.Align(s.Start)).Children(func() {
+				a.diskCard().Style(s.Grow(3), s.Basis(0))
+				a.activityCard().Style(s.Grow(2), s.Basis(0))
+			})
+			ui.Row().Style(fill, s.Gap(sp4), s.Align(s.Start)).Children(func() {
+				a.runningCard().Style(s.Grow(3), s.Basis(0))
+				a.quickCard().Style(s.Grow(2), s.Basis(0))
+			})
 		})
 	})
 }
@@ -95,232 +98,93 @@ func (a *App) dashLoad() {
 		a.loadProjects()
 	}
 	a.ensurePlans()
+	a.ensureCatalog()
 	for _, d := range a.wsl.distros {
-		if d.Running && d.Version == 2 {
-			if _, ok := a.wsl.df[d.Name]; !ok && !a.wsl.measuring[d.Name] {
-				a.measure(d.Name)
-			}
+		if d.Running && d.Version == 2 && !a.wsl.measuring[d.Name] {
+			a.measure(d.Name)
 		}
 	}
 }
 
-// defaultDistro is the default distribution, when there is one.
-func (a *App) defaultDistro() (wsl.Distro, bool) {
-	for _, d := range a.wsl.distros {
-		if d.Default {
-			return d, true
-		}
-	}
-	return wsl.Distro{}, false
-}
-
-// statCard is one of the three cards at the top: title and pill, a big
-// number, a line, and a link to its page.
-func statCard(c *ui.Context, key, title, state string, k tone, number, line, link string, onLink func()) {
-	t := c.Theme()
-	ui.Column(c.Key(key)).Grow(1).Basis(0).MinWidth(0).Gap(8).Padding(18).Radius(cardRadius).Border(1, t.Border).Background(t.Background).Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-			ui.Text(c, title).FontSize(sizeHeading).Bold().Grow(1)
-			if state != "" {
-				pill(c, state, k)
-			}
-		})
-		ui.Text(c, number).FontSize(sizeStat).Bold()
-		small(c, line)
-		ui.Box(c).Grow(1)
-		if link != "" {
-			b := ui.ButtonBase(c.Key(key + "-link")).Label(link)
-			b.Children(func() { ui.Text(c, link).FontSize(13).FontWeight(600).TextColor(t.Accent) })
-			if b.Clicked() {
-				onLink()
-			}
-		}
+// kpi is a figure at the top: a label, a big value, a line, and the page
+// a click opens.
+func (a *App) kpi(label, value, line, page string) {
+	ui.ButtonBase().Label(label).OnClick(func() { a.show(page) }).Style(cardLook, s.Direction(s.Vertical), s.Align(s.Start), s.Gap(4), s.Hover(s.BorderColor(colAccent))).Children(func() {
+		ui.Text(strings.ToUpper(label)).Style(eyebrow)
+		ui.Text(value).Style(s.FontSize(sizeStat), s.FontWeight(650), oneLine)
+		small(line).Style(oneLine)
 	})
 }
 
-func (a *App) statWSL(c *ui.Context) {
-	r := a.report
-	if !r.HasWSL() {
-		statCard(c, "st-wsl", L.DashWSL(), L.DashNotFound(), toneBad, "—", L.DashWSLMissing(), L.DashInstallWSL(), func() { a.host.OpenURL("https://aka.ms/wslinstall") })
-		return
-	}
-	running, def := 0, "—"
+// kpiDistros counts the distributions.
+func (a *App) kpiDistros() {
+	running := 0
 	for _, d := range a.wsl.distros {
 		if d.Running {
 			running++
 		}
-		if d.Default {
-			def = d.Name
-		}
 	}
-	line := L.DashWSLLine(running, def, r.WSL.WSL, r.WSL.Kernel)
-	statCard(c, "st-wsl", L.DashWSL(), L.DashReady(), toneGood, L.DashDistros(len(a.wsl.distros)), line, L.DashManageDistros(), func() { a.page = PageWSL })
+	line := L.DashRunningN(running)
+	if d, ok := a.defaultDistro(); ok {
+		line += " · " + L.DashDefaultIs(d.Name)
+	}
+	a.kpi(L.DashKpiDistros(), itoa(len(a.wsl.distros)), line, PageWSL)
 }
 
-func (a *App) statContainers(c *ui.Context) {
-	r := a.report
-	if !r.HasWSLc() {
-		statCard(c, "st-wslc", L.DashWSLc(), L.DashNotFound(), toneNeutral, "—", L.DashWSLcHint(), "", nil)
+// kpiContainers counts the containers.
+func (a *App) kpiContainers() {
+	if a.report != nil && !a.report.HasWSLc() {
+		a.kpi(L.NavWSLc(), "—", L.DashNotFound(), PageWSLc)
 		return
 	}
-	running := 0
-	for _, s := range a.ctr.visible() {
-		if s.Running() {
-			running++
+	run, all := a.ctr.counts()
+	a.kpi(L.NavWSLc(), itoa(all), L.DashRunningN(run)+" · "+L.CtrImagesN(len(a.ctr.images)), PageWSLc)
+}
+
+// kpiCompose counts the Compose projects.
+func (a *App) kpiCompose() {
+	p := &a.cmp
+	up := 0
+	for _, pr := range p.projects {
+		if run, _ := p.running(pr); run > 0 {
+			up++
 		}
 	}
-	line := L.DashWSLcLine(running, len(a.ctr.images), len(a.vol.list), r.WSLc.Client.Version)
-	statCard(c, "st-wslc", L.DashWSLc(), L.DashReady(), toneGood, L.DashContainersN(len(a.ctr.visible())), line, L.DashManageContainers(), func() { a.page = PageWSLc })
+	line := L.DashProjectsUp(up, len(p.projects))
+	a.kpi(L.DashKpiProjects(), itoa(len(p.projects)), line, PageCompose)
 }
 
-func (a *App) statCompose(c *ui.Context) {
-	state, k, line := L.DashBuiltin(), toneNeutral, L.DashComposeBuiltin()
-	if a.report.NativeCompose {
-		state, k, line = L.DashNative(), toneAccent, L.DashComposeNative()
+// kpiBackups shows the next scheduled backup and how the last went.
+func (a *App) kpiBackups() {
+	next, _ := a.nextBackup()
+	value := "—"
+	if !next.IsZero() {
+		value = next.Local().Format("15:04")
 	}
-	statCard(c, "st-compose", L.DashCompose(), state, k, L.DashProjects(len(a.cmp.projects)), line, L.DashOpenProjects(), func() { a.page = PageCompose })
-}
-
-// diskCard shows each WSL 2 disk: used inside, reclaimable, and the WSLc
-// data; a disk with room to reclaim links to Compact.
-func (a *App) diskCard(c *ui.Context) {
-	t := c.Theme()
-	card(c, L.DashDiskUsage(), func() {
-		any, unmeasured := false, false
-		// Bars share one scale, the largest disk, so sizes compare at a glance.
-		largest := float64(a.ctr.storageBytes)
-		for _, d := range a.wsl.distros {
-			largest = max(largest, float64(d.DiskBytes))
-		}
-		onDisk := t.TextMuted.Alpha(0.45)
-		for _, d := range a.wsl.distros {
-			if d.Version != 2 || d.DiskBytes == 0 {
-				continue
-			}
-			any = true
-			u, measured := a.wsl.df[d.Name]
-			ui.Column(c.Key("disk-" + d.Name)).FillWidth().Gap(6).Children(func() {
-				ui.Row(c).FillWidth().Children(func() {
-					ui.Text(c, d.Name+" · ext4.vhdx").Grow(1).SingleLine()
-					if measured {
-						small(c, L.DashDiskLine(jobs.FormatBytes(d.DiskBytes), jobs.FormatBytes(u.UsedBytes)))
-					} else {
-						small(c, L.DashDiskOnly(jobs.FormatBytes(d.DiskBytes)))
-					}
-				})
-				if measured && d.DiskBytes > 0 {
-					used := float64(u.UsedBytes) / largest
-					reclaim := float64(max(d.DiskBytes-u.UsedBytes, 0)) / largest
-					bar(c, barH, barSeg{used, t.Accent}, barSeg{reclaim, reclaimColor})
-					if d.DiskBytes-u.UsedBytes > 1<<30 {
-						name := d
-						ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-							small(c, L.WSLReclaimable(jobs.FormatBytes(d.DiskBytes-u.UsedBytes)))
-							b := ui.ButtonBase(c.Key("compact-" + d.Name)).Label(L.WSLCompact())
-							b.Children(func() { ui.Text(c, L.WSLCompact()).FontSize(sizeSmall).FontWeight(600).TextColor(t.Accent) })
-							if b.Clicked() {
-								a.page = PageWSL
-								a.selectDistro(name.Name)
-								a.wsl.compactOpen = true
-							}
-						})
-					}
-				} else {
-					unmeasured = true
-					bar(c, barH, barSeg{float64(d.DiskBytes) / largest, onDisk})
-				}
-			})
-		}
-		if a.ctr.storageBytes > 0 {
-			any = true
-			ui.Column(c.Key("disk-wslc")).FillWidth().Gap(6).Children(func() {
-				ui.Row(c).FillWidth().Children(func() {
-					ui.Text(c, L.DashWSLcData()).Grow(1)
-					small(c, jobs.FormatBytes(a.ctr.storageBytes))
-				})
-				unmeasured = true
-				bar(c, barH, barSeg{float64(a.ctr.storageBytes) / largest, onDisk})
-			})
-		}
-		if !any {
-			small(c, L.DashNoDisks())
-			return
-		}
-		ui.Row(c).Gap(16).Children(func() {
-			legend(c, t.Accent, L.DashUsed())
-			legend(c, reclaimColor, L.DashReclaimable())
-			if unmeasured {
-				legend(c, onDisk, L.DashOnDisk())
-			}
-		})
-	})
-}
-
-// activityCard shows the running job with its progress, the last results
-// and the next scheduled backup.
-func (a *App) activityCard(c *ui.Context) {
-	t := c.Theme()
-	card(c, L.DashActivity(), func() {
-		list := a.k.Jobs.List()
-		shown := 0
-		for _, s := range list {
-			if s.State != jobs.Running {
-				continue
-			}
-			shown++
-			id := s.ID
-			ui.Column(c.Key("act-run-" + itoa(id))).FillWidth().Gap(6).Padding(12).Radius(8).Background(t.Accent.Alpha(0.07)).Children(func() {
-				ui.Row(c).FillWidth().Children(func() {
-					ui.Text(c, s.Title).FontWeight(600).Grow(1).SingleLine()
-					if s.Progress >= 0 {
-						small(c, itoa(int(s.Progress*100))+"%")
-					}
-				})
-				if s.Progress >= 0 {
-					bar(c, 6, barSeg{s.Progress, t.Accent})
-				} else {
-					ui.Progress(c, -1).Label(s.Title).FillWidth()
-				}
-				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-					small(c, s.Step).Grow(1).SingleLine()
-					b := ui.ButtonBase(c.Key("act-cancel-" + itoa(id))).Label(L.Cancel())
-					b.Children(func() { ui.Text(c, L.Cancel()).FontSize(sizeSmall).FontWeight(600).TextColor(t.Accent) })
-					if b.Clicked() {
-						if j := a.k.Jobs.Get(id); j != nil {
-							j.Cancel()
-						}
-					}
-				})
-			})
-		}
-		done := 0
-		for _, s := range list {
-			if s.State == jobs.Running || done >= 4 {
-				continue
-			}
-			done++
-			label, k := L.JobStateDone(), toneGood
-			switch s.State {
-			case jobs.Failed:
-				label, k = L.JobStateFailed(), toneBad
-			case jobs.Cancelled:
-				label, k = L.JobStateCancelled(), toneNeutral
-			}
-			ui.Row(c.Key("act-" + itoa(s.ID))).FillWidth().Gap(10).Children(func() {
-				ui.Text(c, label).FontSize(13).FontWeight(600).TextColor(toneColor(t, k)).Width(72).Shrink(0)
-				ui.Text(c, s.Title).FontSize(13).Grow(1).SingleLine()
-			})
-		}
-		if shown+done == 0 {
-			small(c, L.DashNoActivity())
-		}
-		ui.Box(c).Height(1).FillWidth().Background(t.Border)
-		if next, name := a.nextBackup(); !next.IsZero() {
-			small(c, L.DashNextBackup(name, next.Local().Format("01-02 15:04")))
+	line := L.DashNoPlans()
+	if last, ok := a.lastRun(); ok {
+		if last.Result == "ok" {
+			line = L.DashLastRunOK()
 		} else {
-			small(c, L.DashNoPlans())
+			line = L.DashLastRunFailed()
 		}
-	})
+		if !next.IsZero() {
+			line += " · " + L.DashNext(whenText(next))
+		}
+	}
+	a.kpi(L.NavBackups(), value, line, PageBackups)
+}
+
+// lastRun is the latest run of any plan.
+func (a *App) lastRun() (r struct{ Result string }, ok bool) {
+	var at time.Time
+	for _, pl := range a.bk.plans {
+		st := a.bk.states[pl.ID]
+		if !st.LastRun.IsZero() && st.LastRun.After(at) {
+			at, r.Result, ok = st.LastRun, st.LastResult, true
+		}
+	}
+	return r, ok
 }
 
 // nextBackup is the soonest scheduled run of an enabled plan.
@@ -339,5 +203,234 @@ func (a *App) nextBackup() (time.Time, string) {
 	return at, name
 }
 
-// ensureDashboardFresh reloads the dashboard data when it is shown again.
-func (a *App) ensureDashboardFresh(ctx context.Context) {}
+// diskUse is one disk on the dashboard: its size, and what is used inside
+// when measured.
+type diskUse struct {
+	name       string
+	kind       tileKind
+	glyph      bool // a container glyph instead of initials
+	size, used int64
+	measured   bool
+	distro     string
+}
+
+// disks lists the WSL 2 disks and WSL Containers' storage.
+func (a *App) disks() []diskUse {
+	var ds []diskUse
+	for _, d := range a.wsl.distros {
+		if d.Version != 2 || d.DiskBytes == 0 {
+			continue
+		}
+		u, ok := a.wsl.df[d.Name]
+		ds = append(ds, diskUse{name: d.Name, kind: distroTile(d.Flavor, d.Name), size: d.DiskBytes, used: u.UsedBytes, measured: ok, distro: d.Name})
+	}
+	if a.ctr.storageBytes > 0 {
+		ds = append(ds, diskUse{name: L.NavWSLc(), kind: tileContainer, glyph: true, size: a.ctr.storageBytes})
+	}
+	return ds
+}
+
+// diskCard is disk usage on one scale, so sizes compare at a glance.
+func (a *App) diskCard() ui.Element {
+	ds := a.disks()
+	var total, reclaim, largest int64
+	for _, d := range ds {
+		total += d.size
+		largest = max(largest, d.size)
+		if d.measured {
+			reclaim += max(d.size-d.used, 0)
+		}
+	}
+	return card(L.DashDiskUsage(), func() {
+		small(L.DashDiskTotal(jobs.FormatBytes(total)))
+		if reclaim > 1<<30 {
+			link(L.DashReclaim(jobs.FormatBytes(reclaim)), func() { a.show(PageWSL) })
+		}
+	}, func() {
+		if len(ds) == 0 {
+			small(L.DashNoDisks())
+			return
+		}
+		unmeasured := false
+		for _, d := range ds {
+			ui.Row().Style(rowGap, fill, s.Gap(sp3)).Children(func() {
+				if d.glyph {
+					tile(d.kind, tileSmall, iconBox, "")
+				} else {
+					tile(d.kind, tileSmall, nil, d.name)
+				}
+				ui.Column().Style(grow, s.Gap(6)).Children(func() {
+					ui.Row().Style(rowGap, fill).Children(func() {
+						ui.Text(d.name).Style(s.FontSize(sizeSmall), s.FontWeight(s.Medium), grow, oneLine)
+						ui.Text(jobs.FormatBytes(d.size)).Style(s.FontSize(sizeSmall), s.FontWeight(s.Semibold))
+					})
+					scale := float64(largest)
+					if d.measured {
+						bar(barH, seg{float64(d.used) / scale, colAccent}, seg{float64(max(d.size-d.used, 0)) / scale, colReclaim})
+					} else {
+						unmeasured = true
+						bar(barH, seg{float64(d.size) / scale, colOnDisk})
+					}
+				})
+			})
+		}
+		ui.Row().Style(rowGap, s.Gap(sp4)).Children(func() {
+			legend(colAccent, L.WSLUsedInside())
+			legend(colReclaim, L.DashReclaimable())
+			if unmeasured {
+				legend(colOnDisk, L.DashOnDisk())
+			}
+		})
+	})
+}
+
+// activityCard is the running jobs with their progress and the last
+// results.
+func (a *App) activityCard() ui.Element {
+	return card(L.DashActivity(), func() {
+		link(L.DashAllTasks(), func() { a.show(PageTasks) })
+	}, func() {
+		ui.Dynamic(func() {
+			a.jobRev.Get()
+			list := a.k.Jobs.List()
+			shown := 0
+			for _, st := range list {
+				if st.State != jobs.Running {
+					continue
+				}
+				shown++
+				ui.Column().Style(fill, s.Gap(6), s.Padding(sp3), s.Radius(radiusCard), s.Background(colAccentTint)).Children(func() {
+					ui.Row().Style(rowGap, fill).Children(func() {
+						ui.Text(st.Title).Style(textBold, grow, oneLine)
+						if st.Progress >= 0 {
+							small(itoa(int(st.Progress*100)) + "%")
+						}
+					})
+					progress(st)
+					ui.Row().Style(rowGap, fill).Children(func() {
+						small(st.Step).Style(grow, oneLine)
+						link(L.Cancel(), func() { a.cancelJob(st.ID) })
+					})
+				})
+			}
+			ui.Column().Style(fill).Dividers(s.Rule{Width: 1, Color: colLine}).Children(func() {
+				done := 0
+				for _, st := range list {
+					if st.State == jobs.Running || done >= 4 {
+						continue
+					}
+					done++
+					shown++
+					k := toneGood
+					switch st.State {
+					case jobs.Failed:
+						k = toneBad
+					case jobs.Cancelled:
+						k = toneNeutral
+					}
+					ui.Row().Style(rowGap, fill, s.Padding(sp2, 0), s.Gap(10)).Children(func() {
+						dot(k)
+						ui.Column().Style(grow, s.Gap(1)).Children(func() {
+							ui.Text(st.Title).Style(s.FontSize(sizeSmall), s.FontWeight(s.Medium), oneLine)
+							line := whenText(st.Ended)
+							if st.State == jobs.Failed {
+								line += " · " + friendlyError(st.Err)
+							}
+							small(line).Style(oneLine)
+						})
+					})
+				}
+			})
+			if shown == 0 {
+				small(L.DashNoActivity())
+			}
+		})
+	})
+}
+
+// runningCard lists what runs now: distributions and containers, with
+// their usage.
+func (a *App) runningCard() ui.Element {
+	var running []wsl.Distro
+	for _, d := range a.wsl.distros {
+		if d.Running {
+			running = append(running, d)
+		}
+	}
+	return card(L.DashRunningNow(), func() {
+		if a.ctr.loaded {
+			small(L.DashUsageAsOf(time.Now().Format("15:04")))
+		}
+	}, func() {
+		n := 0
+		ui.Column().Style(fill).Dividers(s.Rule{Width: 1, Color: colLine}).Children(func() {
+			for _, d := range running {
+				n++
+				ui.Row().Style(rowGap, fill, s.Padding(sp2, 0), s.Gap(sp3)).Children(func() {
+					tile(distroTile(d.Flavor, d.Name), tileSmall, nil, d.Name)
+					ui.Column().Style(grow, s.Gap(1)).Children(func() {
+						ui.Text(d.Name).Style(textBold, oneLine)
+						small(L.DashDistribution())
+					})
+					if u, ok := a.wsl.df[d.Name]; ok {
+						small(jobs.FormatBytes(u.UsedBytes))
+					}
+					button(iconTerminal, L.NavTerminal(), false, func() { a.openTerminal(d.Name, distroShell(d.Name)) })
+				})
+			}
+			for _, c := range a.ctr.visible() {
+				if !c.Running() {
+					continue
+				}
+				n++
+				st := a.ctr.stats[shortID(c.ID)]
+				ui.Row().Style(rowGap, fill, s.Padding(sp2, 0), s.Gap(sp3)).Children(func() {
+					tile(tileContainer, tileSmall, iconBox, "")
+					ui.Column().Style(grow, s.Gap(1)).Children(func() {
+						ui.Text(c.Names).Style(textBold, oneLine)
+						if proj := a.ctr.project(c); proj != "" {
+							small(L.DashInProject(proj))
+						} else {
+							small(c.Image).Style(oneLine)
+						}
+					})
+					small(dashIfEmpty(st.CPUPerc)).Style(s.Width(56), s.TextAlign(s.End))
+					small(dashIfEmpty(strings.SplitN(st.MemUsage, " /", 2)[0])).Style(s.Width(72), s.TextAlign(s.End))
+					ports := portList(a.ctr.detail[shortID(c.ID)])
+					p := ""
+					if len(ports) > 0 {
+						p = ":" + strings.SplitN(ports[0], ":", 2)[0]
+					}
+					ui.Text(p).Style(s.Width(56), s.FontSize(sizeSmall), s.TextColor(colAccent))
+				})
+			}
+		})
+		if n == 0 {
+			small(L.DashNothingRunning())
+		}
+	})
+}
+
+// quickCard is the shortcuts to common first steps.
+func (a *App) quickCard() ui.Element {
+	return card(L.DashStart(), nil, func() {
+		item := func(icon *ui.SVG, label string, fn func()) {
+			ui.ButtonBase().Label(label).OnClick(fn).Style(row, fill, s.Gap(sp3), s.Padding(sp2, 10), s.Radius(radiusCard),
+				s.Hover(s.Background(colHover))).Children(func() {
+				ui.Box().Style(sq(tileSmall), s.Radius(radiusCard), s.Background(colAccentSoft), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					ui.Icon(icon).Style(sq(15), s.TextColor(colAccentInk))
+				})
+				ui.Text(label).Style(grow, s.FontSize(sizeSmall), s.FontWeight(s.Medium))
+				ui.Icon(iconChevron).Style(sq(12), s.TextColor(colMuted))
+			})
+		}
+		if d, ok := a.defaultDistro(); ok {
+			item(iconTerminal, L.DashOpenTerminal(d.Name), func() { a.openTerminal(d.Name, distroShell(d.Name)) })
+		}
+		item(iconDownload, L.DashInstallDistro(), func() { a.show(PageWSL); a.openInstall() })
+		if a.report != nil && a.report.HasWSLc() {
+			item(iconPlay, L.DashRunContainer(), func() { a.show(PageWSLc); a.openRun("") })
+			item(iconUpload, L.DashImportTar(), a.openImport)
+		}
+	})
+}

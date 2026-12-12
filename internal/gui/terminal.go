@@ -1,6 +1,7 @@
 package gui
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	L "github.com/YuanZhe-99/WSLPilot/locales"
@@ -9,8 +10,9 @@ import (
 // terminalPage holds the open terminal sessions.
 type terminalPage struct {
 	sessions []*termSession
-	active   int
-	nextID   int
+	// active is the ID of the session shown.
+	active *ui.Signal[int]
+	nextID int
 }
 
 // termSession is one tab.
@@ -21,7 +23,13 @@ type termSession struct {
 	term  Term
 }
 
+// distroShell is the argv of a shell in a distribution, in its home.
+func distroShell(name string) []string {
+	return []string{"wsl.exe", "--distribution", name, "--cd", "~"}
+}
+
 // openTerminal starts argv in a new terminal tab and shows the page.
+// Notes: call it on the UI thread.
 func (a *App) openTerminal(title string, argv []string) {
 	t, err := a.host.Terminal(title, argv)
 	if err != nil {
@@ -29,102 +37,129 @@ func (a *App) openTerminal(title string, argv []string) {
 		return
 	}
 	p := &a.term
+	if p.active == nil {
+		p.active = ui.NewSignal(0)
+	}
 	p.nextID++
 	p.sessions = append(p.sessions, &termSession{id: p.nextID, title: title, argv: argv, term: t})
-	p.active = len(p.sessions) - 1
-	a.page = PageTerminal
+	p.active.Set(p.nextID)
+	a.changed()
+	a.show(PageTerminal)
 }
 
-// closeTerminal ends a session.
-func (a *App) closeTerminal(i int) {
+// closeTerminal ends a session; the one before it shows.
+func (a *App) closeTerminal(id int) {
 	p := &a.term
-	p.sessions[i].term.Close()
-	p.sessions = append(p.sessions[:i], p.sessions[i+1:]...)
-	if p.active >= len(p.sessions) {
-		p.active = len(p.sessions) - 1
+	for i, ss := range p.sessions {
+		if ss.id != id {
+			continue
+		}
+		ss.term.Close()
+		p.sessions = append(p.sessions[:i], p.sessions[i+1:]...)
+		if p.active.Peek() == id {
+			next := 0
+			if len(p.sessions) > 0 {
+				next = p.sessions[max(i-1, 0)].id
+			}
+			p.active.Set(next)
+		}
+		break
 	}
+	a.changed()
 }
 
-// terminalView draws the Terminal page: a tab strip of sessions with a
-// launcher, and the active session.
-func (a *App) terminalView(c *ui.Context) {
+// session returns the session with an ID.
+func (p *terminalPage) session(id int) *termSession {
+	for _, ss := range p.sessions {
+		if ss.id == id {
+			return ss
+		}
+	}
+	return nil
+}
+
+// terminalView is the Terminal page: a tab strip of sessions with the
+// launcher, and the active session on the console's dark ground.
+func (a *App) terminalView() {
 	p := &a.term
-	t := c.Theme()
+	if p.active == nil {
+		p.active = ui.NewSignal(0)
+	}
 	if !a.wsl.loaded {
 		a.loadDistros()
 	}
-	a.head(c, paneHead{icon: iconTerminal, title: L.NavTerminal(), sub: L.TermSubtitle(), actions: func() {
-		ui.PrimaryButton(c.Key("new"), L.TermNew()).Menu(func(m *ui.Menu) { a.terminalMenu(m) })
+	a.head(paneHead{title: L.NavTerminal(), sub: func() string { return L.TermSubtitle() }, actions: func() {
+		button(iconPlus, L.TermNew(), true, nil).Menu(a.terminalMenu)
 	}})
-	if len(p.sessions) == 0 {
-		body(c, func() {
-			emptyState(c, iconTerminal, L.TermNone(), L.TermNoneHint(), func() {
-				ui.Button(c.Key("new-empty"), L.TermNew()).Menu(func(m *ui.Menu) { a.terminalMenu(m) })
-			})
-		})
-		return
-	}
-	ui.Column(c.Key("term")).Grow(1).FillWidth().MinHeight(0).Padding(4, panePadX, panePadX, panePadX).Gap(0).Children(func() {
-		ui.Row(c.Key("tabs")).FillWidth().Gap(4).AlignItems(ui.End).Children(func() {
-			for i, s := range p.sessions {
-				idx := i
-				b := ui.ButtonBase(c.Key("tab-"+itoa(s.id))).Padding(7, 8, 7, 12).Radius(8).Label(s.title)
-				if i == p.active {
-					b.Background(consoleBg)
-				} else if b.Hovered() {
-					b.Background(t.SurfaceHover)
-				}
-				b.Children(func() {
-					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-						fg := t.TextMuted
-						if i == p.active {
-							fg = consoleText
-						}
-						ui.Icon(c, iconTerminal).Size(13, 13).TextColor(fg)
-						title := s.title
-						if s.term.Done() {
-							title += " · " + L.TermEnded()
-						}
-						ui.Text(c, title).FontSize(13).TextColor(fg).NoWrap()
-						x := ui.ButtonBase(c.Key("close-"+itoa(s.id))).Size(18, 18).Radius(4).Center().Label(L.Close()).Tooltip(L.Close())
-						if x.Hovered() {
-							x.Background(fg.Alpha(0.15))
-						}
-						x.Children(func() { ui.Icon(c, iconClose).Size(11, 11).TextColor(fg) })
-						if x.Clicked() {
-							a.closeTerminal(idx)
-						}
-					})
+	ui.Dynamic(func() {
+		a.rev.Get()
+		if len(p.sessions) == 0 {
+			body(false, func() {
+				emptyState(iconTerminal, L.TermNone(), L.TermNoneHint(), func() {
+					ui.Button(L.TermNew()).Menu(a.terminalMenu)
 				})
-				if b.Clicked() {
-					p.active = idx
-				}
-			}
-		})
-		if p.active >= 0 && p.active < len(p.sessions) {
-			s := p.sessions[p.active]
-			ui.Column(c.Key("term-" + itoa(s.id))).Grow(1).FillWidth().MinHeight(0).Padding(8).Radius(cardRadius).Background(consoleBg).Children(func() {
-				s.term.View(c).Fill().AutoFocus()
 			})
+			return
 		}
+		ui.Column().Style(bodyLook, s.Gap(0)).Children(func() {
+			ui.Row().Style(fill, s.Gap(4), s.Align(s.End)).Children(func() {
+				for _, ss := range p.sessions {
+					a.terminalTab(ss)
+				}
+			})
+			ui.Column().Style(fill, growY, s.Padding(sp2), s.Radius(0, radiusCard, radiusCard, radiusCard), s.Background(colConsole)).Children(func() {
+				ui.DynamicOn(p.active.Get, func(id int) {
+					if ss := p.session(id); ss != nil {
+						ss.term.View().Style(s.Width(s.Fill), s.Height(s.Fill)).AutoFocus()
+					}
+				})
+			})
+		})
 	})
 }
 
-// terminalMenu lists what a new terminal can open.
+// terminalTab is a session's tab: its title (and "ended" once the program
+// exited) and a close button.
+func (a *App) terminalTab(ss *termSession) {
+	p := &a.term
+	on := func() bool { return p.active.Get() == ss.id }
+	title := ss.title
+	if ss.term.Done() {
+		title += " · " + L.TermEnded()
+	}
+	ui.ButtonBase().Label(ss.title).OnClick(func() { p.active.Set(ss.id) }).Style(rowGap, s.Padding(7, 8, 7, 12),
+		s.Radius(radiusCard, radiusCard, 0, 0), s.Dynamic(func() s.Attr {
+			if on() {
+				return s.Of(s.Background(colConsole), s.TextColor(colConsoleInk))
+			}
+			return s.Of(s.TextColor(colMuted), s.Hover(s.Background(colHover)))
+		})).Children(func() {
+		ui.Icon(iconTerminal).Style(sq(13))
+		ui.Text(title).Style(s.FontSize(sizeSmall), s.NoWrap(true))
+		ui.ButtonBase().Label(L.Close()).Tooltip(L.Close()).OnClick(func() { a.closeTerminal(ss.id) }).Style(sq(18),
+			s.Radius(4), s.Justify(s.Center), s.Align(s.Center), s.Hover(s.Background(s.RGBA(128, 128, 128, 0.2)))).Children(func() {
+			ui.Icon(iconClose).Style(sq(11))
+		})
+	})
+}
+
+// terminalMenu lists what a new terminal can open: the distributions, the
+// running containers and PowerShell.
 func (a *App) terminalMenu(m *ui.Menu) {
 	for _, d := range a.wsl.distros {
-		if m.Item(d.Name).Chosen() {
-			a.openTerminal(d.Name, []string{"wsl.exe", "--distribution", d.Name, "--cd", "~"})
+		m.Item(d.Name).OnClick(func() { a.openTerminal(d.Name, distroShell(d.Name)) })
+	}
+	m.Separator()
+	for _, c := range a.ctr.list {
+		if c.Running() {
+			m.Item(c.Names + " (WSLc)").OnClick(func() { a.openContainerShell(c.Names, c.ID) })
 		}
 	}
 	m.Separator()
-	for _, s := range a.ctr.list {
-		if s.Running() && m.Item(s.Names+" (WSLc)").Chosen() {
-			a.openTerminal(s.Names, []string{"wslc.exe", "container", "exec", "--interactive", "--tty", s.ID, "sh"})
-		}
-	}
-	m.Separator()
-	if m.Item("PowerShell").Chosen() {
-		a.openTerminal("PowerShell", nil)
-	}
+	m.Item("PowerShell").OnClick(func() { a.openTerminal("PowerShell", nil) })
+}
+
+// openContainerShell opens a shell in a running container.
+func (a *App) openContainerShell(name, id string) {
+	a.openTerminal(name, []string{"wslc.exe", "container", "exec", "--interactive", "--tty", id, "sh"})
 }

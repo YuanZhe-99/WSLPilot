@@ -741,3 +741,159 @@ CtrCleanupImagesAll	Every image no container uses	所有没有容器使用的镜
 CtrCleanupVolumes	Volumes no container will use: {count:int}	将没有容器使用的 Volume：{count:int} 个
 CtrCleanupVolumesHelp	Their data is deleted. Volumes of Compose projects you added are kept, even with the project down.	其中的数据会被删除。你添加的 Compose 项目的 Volume 会保留，即使项目已 down。
 CtrCleanupVolumesOther	Volumes are cleaned up only in the default session.	只有在默认 session 中才会清理 Volume。
+# Interface 2.0 (MyGo 1.0).
+AgoDays	{days, plural, one {# day ago} other {# days ago}}	{days:int} 天前
+AgoToday	Today {time}	今天 {time}
+AgoYesterday	Yesterday {time}	昨天 {time}
+TomorrowAt	Tomorrow {time}	明天 {time}
+InMinutes	{n, plural, one {in # min} other {in # min}}	{n:int} 分钟后
+InHours	{n, plural, one {in # h} other {in # h}}	{n:int} 小时后
+InDays	{n, plural, one {in # day} other {in # days}}	{n:int} 天后
+Seconds	{n:int} s	{n:int} 秒
+Minutes	{n:int} min	{n:int} 分钟
+Loading	Loading…	正在加载…
+Open	Open	打开
+FilterAll	All	全部
+FilterRunning	Running	运行中
+FilterStopped	Stopped	已停止
+JobStateRunning	Running	运行中
+NavWorkloads	Workloads	工作负载
+NavData	Data	数据
+NavTools	Tools	工具
+PaletteOpen	Search or run	搜索或执行
+PalettePage	Page	页面
+SideReady	WSL {version} · ready	WSL {version} · 就绪
+CfgSections	Sections	分区
+CfgFileNote	Edits change only the lines you touch; the file is checked for outside changes and backed up before saving.	编辑只改动你修改的行；保存前会检查文件是否被外部修改并先备份。
+CfgEditingRaw	Editing the file as text	正在以文本编辑文件
+CfgUnsaved	{n, plural, one {# unsaved change} other {# unsaved changes}}	{n:int} 处未保存的更改
+CfgDiscard	Discard	放弃
+WSLSubtitleCount	WSL {version} · {count, plural, one {# distribution} other {# distributions}}	WSL {version} · {count:int} 个发行版
+WSLFilter	Filter distributions	筛选发行版
+WSLUnknownOS	Linux	Linux
+WSLBackUp	Back up	备份
+WSLOnDisk	On disk	磁盘占用
+WSLLastBackup	Last backup	上次备份
+WSLTabOverview	Overview	概览
+WSLTabBackups	Backups	备份
+WSLTabSettings	Settings	设置
+DashUsedN	{size} used	已用 {size}
+DashReclaimableN	{size} reclaimable	可回收 {size}
+WSLDiskUnmeasured	Start the distribution to measure what is used inside.	启动发行版后可测量内部用量。
+WSLReclaimTitle	Reclaim free space	回收空闲空间
+WSLReclaimHelp	The disk file does not shrink by itself when files are deleted inside. Compacting gives the space back to Windows.	在发行版内删除文件后，磁盘文件不会自动缩小。压缩可以把空间还给 Windows。
+WSLWithWindows	With Windows	与 Windows 集成
+WSLDefaultDistro	Default distribution	默认发行版
+WSLIsDefault	This is the default	当前为默认
+WSLAddProfile	Add a Windows Terminal profile	添加 Windows 终端配置文件
+WSLFiles	Files	文件
+WSLBackupPlan	Backup plan	备份计划
+WSLNoPlan	Not in a plan	未加入计划
+WSLDangerZone	Danger zone	危险操作
+WSLUnregisterAbout	Unregistering deletes the distribution and everything inside it. A backup is offered first.	注销会删除发行版及其中的全部内容。操作前会提供备份。
+WSLUnregisterN	Unregister {name}…	注销 {name}…
+BkNever	Never	从未备份
+BkBackUpNow	Back up now	立即备份
+BkSubtitle	Everything restorable, from every location	所有位置中可恢复的内容
+BkPlansN	{count, plural, one {# plan} other {# plans}}	{count:int} 个计划
+BkPlansNext	{count, plural, one {# plan} other {# plans}} · next run {when}	{count:int} 个计划 · 下次运行 {when}
+BkNewPlanDots	New plan…	新建计划…
+BkSecProjects	Compose projects	Compose 项目
+BkSecDistros	Distributions	发行版
+BkSecVolumes	Volumes	Volume
+BkSecOtherPC	From another computer	来自其它电脑
+BkSecOutside	Other backups	其它备份
+BkVersionsN	{count, plural, =0 {No versions} one {# version} other {# versions}}	{count:int} 个版本
+BkStored	{size} stored	占用 {size}
+BkToday	Today	今天
+BkThisWeek	This week	本周
+BkEarlier	Earlier	更早
+BkTimelineHint	Right-click a version to check or delete it. Deleting an incremental version merges it into the next one.	右键点击版本可校验或删除。删除增量版本时，其数据会合并到下一个版本。
+BkIncremental	Incremental	增量
+BkRestoreAt	Restore {when}	恢复 {when}
+BkRestoreDots	Restore…	恢复…
+BkWayProject	The whole project	整个项目
+BkWayProjectAbout	{name} stops, is backed up, then replaced	{name} 将停止、备份，然后被替换
+BkWayOneVolume	One volume	单个 Volume
+BkWayOneVolumeAbout	Into a new volume, nothing replaced	恢复到新的 Volume，不替换任何内容
+BkWayNewVolume	Into a new volume	恢复到新的 Volume
+BkWayNewVolumeAbout	Nothing is replaced	不替换任何内容
+BkWayNewDistroAbout	Next to the ones you have, under a new name	以新名称与现有发行版并存
+BkWayOverAbout	Backed up first, then replaced	先备份，再替换
+BkTypeVolume	Type the volume's name to replace it	输入 Volume 名称以确认替换
+BkSeeAll	See all {count:int} versions	查看全部 {count:int} 个版本
+BkOn	On	已启用
+BkLastRuns	last {count:int} runs	最近 {count:int} 次运行
+BkNotScheduled	Not scheduled	未排期
+BkNextRun	Next run {when}, {until}	下次运行 {when}，{until}
+BkPause	Pause	暂停
+BkResume	Resume	恢复运行
+BkHow	How	方式
+BkKeep	Keep	保留
+BkRecentRuns	Recent runs	最近运行
+CmpBackUpDots	Back up…	备份…
+CmpBackUpProjectDots	Back up project…	备份项目…
+CmpBackendAbout	Chosen when the project was added. It changes only if you migrate it.	在添加项目时选定。只有迁移时才会更改。
+CmpBackendName	{backend}	{backend}
+CmpCrumb	Compose · {count, plural, one {# project} other {# projects}}	Compose · {count:int} 个项目
+CmpFileTab	compose.yaml	compose.yaml
+CmpFoldersN	{count, plural, one {# folder} other {# folders}}	{count:int} 个目录
+CmpVolumesN	{count, plural, one {# volume} other {# volumes}}	{count:int} 个 Volume
+CmpNoPorts	No published ports	没有发布的端口
+CmpNotApplied	Not applied: {issue}. WSLPilot never drops a key.	未应用：{issue}。WSLPilot 不会丢弃任何键。
+CmpNotUpShort	Not up	未启动
+CmpSeeBackups	See backups of {name}	查看 {name} 的备份
+CmpShowInEditor	Show in editor	在编辑器中显示
+CmpUpOf	Up · {running:int} of {all:int} services	运行中 · {running:int}/{all:int} 个服务
+CtrContainersN	Containers {count:int}	容器 {count:int}
+CtrImagesN	Images {count:int}	镜像 {count:int}
+CtrNetworksN	Networks {count:int}	网络 {count:int}
+CtrSubtitleSession	wslc {version} · session {session}	wslc {version} · 会话 {session}
+CtrSearch	Search name or image	搜索名称或镜像
+CtrNoMatch	No container matches.	没有匹配的容器。
+CtrOther	Other containers	其它容器
+CtrInProject	{count, plural, one {# container} other {# containers}}	{count:int} 个容器
+CtrOpenProject	Open project	打开项目
+CtrDetails	Details	详细信息
+CtrMounts	Mounts	挂载
+CtrEnvironment	Environment	环境变量
+CtrCreated	Created	创建时间
+CtrNoMounts	Nothing mounted.	没有挂载。
+CtrNoEnv	No environment variables.	没有环境变量。
+CtrReadOnly	read-only	只读
+CtrFollowing	Following	跟随
+CtrTimestamps	Timestamps	时间戳
+CtrWrap	Wrap	自动换行
+DashKernel	kernel {version}	内核 {version}
+DashNew	New	新建
+DashKpiDistros	Distributions	发行版
+DashKpiProjects	Compose projects	Compose 项目
+DashRunningN	{n:int} running	{n:int} 个运行中
+DashDefaultIs	default {name}	默认 {name}
+DashProjectsUp	{up:int} of {all:int} up	{up:int}/{all:int} 已启动
+DashLastRunOK	Last run fine	上次运行正常
+DashLastRunFailed	Last run failed	上次运行失败
+DashNext	next {when}	下次 {when}
+DashNoWSL	WSL was not found. Install it with wsl --install, then check again.	未找到 WSL。请使用 wsl --install 安装后再检查。
+DashDiskTotal	{size} in all · one scale	共 {size} · 同一比例
+DashReclaim	Reclaim {size}…	回收 {size}…
+DashAllTasks	All tasks	全部任务
+DashRunningNow	Running now	正在运行
+DashUsageAsOf	CPU and memory as of {time}	截至 {time} 的 CPU 和内存
+DashDistribution	distribution	发行版
+DashInProject	in {name}	属于 {name}
+DashNothingRunning	Nothing is running.	当前没有运行中的项目。
+DashStart	Start something	快速开始
+VolSubtitleN	{count, plural, one {# volume} other {# volumes}}, {size} · Linux owners and permissions stay intact	{count:int} 个 Volume，{size} · 保留 Linux 所有者与权限
+VolRemoveUnusedDots	Remove unused…	删除未使用…
+VolImportDots	Import TAR…	导入 TAR…
+VolExportDots	Export TAR…	导出 TAR…
+VolReplaceDots	Replace contents from TAR…	从 TAR 替换内容…
+VolGuest	Guest volume	Guest Volume
+VolVHD	VHD volume	VHD Volume
+VolKeptBy	kept by the {name} project	由 {name} 项目保留
+VolNoUsers	No container uses it.	没有容器使用。
+VolDisk	Disk file	磁盘文件
+VolFolder	Folder	目录
+VolPickArchive	Choose a .tar, .tar.gz or .tar.zst archive	选择 .tar、.tar.gz 或 .tar.zst 归档
+ErrNoMessage	{name} failed without saying why; Tasks has the details	{name} 失败，但没有说明原因；详情见“任务”

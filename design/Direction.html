@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WSLPilot 2.0 design direction</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2457D6}a:hover{color:#1C46B0}
+</style>
+</head>
+<body>
+<div style="font-family: 'Segoe UI Variable Text', 'Segoe UI', Inter, system-ui, sans-serif; color: #17181C; background: #F4F6F9; min-height: 2240px; padding: 56px 64px; box-sizing: border-box; display: flex; flex-direction: column; gap: 40px">
+
+<header style="display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-end; justify-content: space-between">
+<div style="max-width: 720px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 10px"><img src="/_blob/5f9e6ebf7d1946ef22ac364ae2efc5a3" alt="" style="width: 32px; height: 32px"><span style="font-size: 13px; font-weight: 600; color: #5B6170; letter-spacing: 0.04em; text-transform: uppercase">WSLPilot 2.0 · design direction · MyGo 1.0</span></div>
+<h1 style="margin: 0; font-size: 40px; line-height: 1.15; font-weight: 650">From stacked panels to one calm system</h1>
+<p style="margin: 0; font-size: 16px; line-height: 1.55; color: #4A505E">Every screen becomes the same three things: a list of objects, an object page, and a few actions ordered by weight. The look stays native Windows 11 (Mica sidebar, white pane, Segoe UI Variable) so the redesign is in structure and hierarchy, not decoration.</p>
+</div>
+<div style="display: flex; gap: 10px; flex-wrap: wrap">
+<a href="index.html" style="min-height: 40px; display: inline-flex; align-items: center; padding: 0 18px; border-radius: 6px; background: #2457D6; color: #FFFFFF; font-size: 14px; font-weight: 600; text-decoration: none">Open the screens</a>
+</div>
+</header>
+
+<section style="display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 650">What 0.1.7 does today, and what 2.0 does instead</h2>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; overflow-x: auto">
+<table style="width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.45">
+<thead><tr style="text-align: left; color: #5B6170; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em"><th style="padding: 12px 18px; font-weight: 600; width: 22%">Area</th><th style="padding: 12px 18px; font-weight: 600; width: 36%">Now</th><th style="padding: 12px 18px; font-weight: 600">2.0</th></tr></thead>
+<tbody>
+<tr style="border-top: 1px solid #EDEFF3"><td style="padding: 12px 18px; font-weight: 600">Actions</td><td style="padding: 12px 18px; color: #4A505E">A grid of seven equal grey buttons on the WSL card; Unregister floats under the disk tools.</td><td style="padding: 12px 18px">One primary button, a labeled command bar, the rest in a ⋯ menu. Destructive actions sit in a Danger zone at the end of the page.</td></tr>
+<tr style="border-top: 1px solid #EDEFF3"><td style="padding: 12px 18px; font-weight: 600">Page structure</td><td style="padding: 12px 18px; color: #4A505E">Each page invents its layout: tables beside forms beside empty canvas.</td><td style="padding: 12px 18px">One template: header (title, context, one primary action), toolbar (views, search, filters), body. Lists are master–detail.</td></tr>
+<tr style="border-top: 1px solid #EDEFF3"><td style="padding: 12px 18px; font-weight: 600">Objects</td><td style="padding: 12px 18px; color: #4A505E">A distro or container is a table row of text.</td><td style="padding: 12px 18px">An identity tile, a state, and an object page with a hero header, a stat strip and tabs.</td></tr>
+<tr style="border-top: 1px solid #EDEFF3"><td style="padding: 12px 18px; font-weight: 600">Information</td><td style="padding: 12px 18px; color: #4A505E">Sizes and versions inside sentences; half the pane is empty.</td><td style="padding: 12px 18px">Meters, stacked bars and stat strips; titled sections of label–value rows that fill the width.</td></tr>
+<tr style="border-top: 1px solid #EDEFF3"><td style="padding: 12px 18px; font-weight: 600">Errors</td><td style="padding: 12px 18px; color: #4A505E">Distribution settings shows the whole wsl.exe command line in red.</td><td style="padding: 12px 18px">A sentence that says what happened and what to try, with Show details into the log.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 650">Six principles</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 8px"><span style="font-size: 13px; font-weight: 700; color: #2457D6">01</span><h3 style="margin: 0; font-size: 16px; font-weight: 650">One page template</h3><p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4A505E">Header, toolbar, body on every page. Never more than one filled button in view.</p></div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 8px"><span style="font-size: 13px; font-weight: 700; color: #2457D6">02</span><h3 style="margin: 0; font-size: 16px; font-weight: 650">Objects have identity</h3><p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4A505E">Tile, name, state, the same way in lists, pickers, breadcrumbs and the dashboard.</p></div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 8px"><span style="font-size: 13px; font-weight: 700; color: #2457D6">03</span><h3 style="margin: 0; font-size: 16px; font-weight: 650">Actions by weight</h3><p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4A505E">Primary, then command bar, then ⋯. Danger is last and red, and still offers a backup first.</p></div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 8px"><span style="font-size: 13px; font-weight: 700; color: #2457D6">04</span><h3 style="margin: 0; font-size: 16px; font-weight: 650">Show, then tell</h3><p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4A505E">Space is a bar, state is a dot plus a word, numbers live in stat strips, not sentences.</p></div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 8px"><span style="font-size: 13px; font-weight: 700; color: #2457D6">05</span><h3 style="margin: 0; font-size: 16px; font-weight: 650">Sections, not stacks</h3><p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4A505E">Tabs split an object page; each tab is titled groups of rows with a short sentence.</p></div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 8px"><span style="font-size: 13px; font-weight: 700; color: #2457D6">06</span><h3 style="margin: 0; font-size: 16px; font-weight: 650">Empty states teach</h3><p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4A505E">An illustration-free card with what this page is for, two or three steps, and the action.</p></div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 650">Foundations</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; font-size: 13px; font-weight: 600; color: #5B6170; text-transform: uppercase; letter-spacing: 0.04em">Type · Segoe UI Variable</h3>
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 26px; font-weight: 650">Page title</span><span style="font-size: 12px; color: #5B6170">26 / 650</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 20px; font-weight: 650">Object name</span><span style="font-size: 12px; color: #5B6170">20 / 650</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 15px; font-weight: 600">Section heading</span><span style="font-size: 12px; color: #5B6170">15 / 600</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 14px">Body and controls</span><span style="font-size: 12px; color: #5B6170">14 / 400</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 12px; font-weight: 600; color: #5B6170; text-transform: uppercase; letter-spacing: 0.04em">Eyebrow label</span><span style="font-size: 12px; color: #5B6170">12 / 600</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-family: 'Cascadia Mono', Consolas, monospace; font-size: 13px">/etc/wsl.conf</span><span style="font-size: 12px; color: #5B6170">Cascadia 13</span></div>
+<p style="margin: 0; font-size: 12px; color: #5B6170; line-height: 1.5">Spacing 4 · 8 · 12 · 16 · 24 · 32. Radius 4 controls, 8 cards, 12 sheets.</p>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; font-size: 13px; font-weight: 600; color: #5B6170; text-transform: uppercase; letter-spacing: 0.04em">Color</h3>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 40px; border-radius: 6px; background: #EEF1F5; border: 1px solid #E3E6EB"></div><span style="font-size: 12px">Mica</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 40px; border-radius: 6px; background: #FFFFFF; border: 1px solid #E3E6EB"></div><span style="font-size: 12px">Pane</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 40px; border-radius: 6px; background: #F7F8FA; border: 1px solid #E3E6EB"></div><span style="font-size: 12px">Inset</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 40px; border-radius: 6px; background: #17181C"></div><span style="font-size: 12px">Ink</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 40px; border-radius: 6px; background: #2457D6"></div><span style="font-size: 12px">Accent</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 40px; border-radius: 6px; background: #1E7B3E"></div><span style="font-size: 12px">Good</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 40px; border-radius: 6px; background: #B86E00"></div><span style="font-size: 12px">Warn</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 40px; border-radius: 6px; background: #B42318"></div><span style="font-size: 12px">Danger</span></div>
+</div>
+<p style="margin: 0; font-size: 12px; color: #5B6170; line-height: 1.5">One accent. Status colors only carry status, always with a word. Identity tiles take each object's own hue at low chroma.</p>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; font-size: 13px; font-weight: 600; color: #5B6170; text-transform: uppercase; letter-spacing: 0.04em">Status and identity</h3>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #1E7B3E; background: #E6F4EA; border-radius: 99px; padding: 3px 10px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #1E7B3E"></span>Running</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #4A505E; background: #EEF0F3; border-radius: 99px; padding: 3px 10px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #8A90A0"></span>Stopped</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #8A5300; background: #FCF0D9; border-radius: 99px; padding: 3px 10px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #B86E00"></span>Needs attention</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #B42318; background: #FDECEA; border-radius: 99px; padding: 3px 10px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #B42318"></span>Failed</span>
+<span style="display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; color: #1C46B0; background: #E8EEFC; border-radius: 99px; padding: 3px 10px">Default</span>
+</div>
+<div style="display: flex; gap: 10px; align-items: center">
+<span style="width: 36px; height: 36px; border-radius: 8px; background: #F9E3E9; color: #A3123A; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px">D</span>
+<span style="width: 36px; height: 36px; border-radius: 8px; background: #FCE8DE; color: #B43F0E; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px">U</span>
+<span style="width: 36px; height: 36px; border-radius: 8px; background: #DDEBF3; color: #0D597F; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px">A</span>
+<span style="width: 36px; height: 36px; border-radius: 8px; background: #E6F1EA; color: #2F6B45; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span>
+<span style="width: 36px; height: 36px; border-radius: 8px; background: #ECE8F7; color: #5B3FA8; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/></svg></span>
+</div>
+<p style="margin: 0; font-size: 12px; color: #5B6170; line-height: 1.5">Distros: their initial in a tinted tile. Containers, projects and volumes: the kind's icon in a tinted tile.</p>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 20px; display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-size: 13px; font-weight: 600; color: #5B6170; text-transform: uppercase; letter-spacing: 0.04em">Actions by weight</h3>
+<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+<button type="button" style="min-height: 34px; padding: 0 16px; border-radius: 6px; border: 1px solid #2457D6; background: #2457D6; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600">Open terminal</button>
+<span style="display: inline-flex; border: 1px solid #E3E6EB; border-radius: 6px; background: #F7F8FA; padding: 2px; gap: 2px">
+<button type="button" style="min-height: 30px; padding: 0 10px; border: 0; border-radius: 4px; background: transparent; font: inherit; font-size: 14px; display: inline-flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>Stop</button>
+<button type="button" style="min-height: 30px; padding: 0 10px; border: 0; border-radius: 4px; background: transparent; font: inherit; font-size: 14px; display: inline-flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Back up</button>
+<button type="button" aria-label="More actions" style="min-height: 30px; width: 32px; border: 0; border-radius: 4px; background: transparent; font: inherit; font-size: 16px">⋯</button>
+</span>
+<button type="button" style="min-height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid #F1C4BF; background: #FFFFFF; color: #B42318; font: inherit; font-size: 14px">Unregister…</button>
+</div>
+<p style="margin: 0; font-size: 12px; color: #5B6170">Primary · command bar (ui.Toolbar) · ⋯ (ui.MenuButton) · Danger zone only</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; min-width: 260px; flex: 1">
+<h3 style="margin: 0; font-size: 13px; font-weight: 600; color: #5B6170; text-transform: uppercase; letter-spacing: 0.04em">Space</h3>
+<div style="display: flex; height: 10px; border-radius: 99px; overflow: hidden; background: #EEF0F3"><span style="width: 44%; background: #2457D6"></span><span style="width: 18%; background: #E7B44A"></span></div>
+<div style="display: flex; gap: 14px; font-size: 12px; color: #4A505E; flex-wrap: wrap"><span><b style="color: #17181C">12.4 GB</b> used</span><span><b style="color: #17181C">6.2 GB</b> reclaimable</span><span>18.6 GB on disk</span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; min-width: 260px; flex: 1">
+<h3 style="margin: 0; font-size: 13px; font-weight: 600; color: #5B6170; text-transform: uppercase; letter-spacing: 0.04em">Stat strip</h3>
+<div style="display: flex; border: 1px solid #E3E6EB; border-radius: 8px">
+<div style="flex: 1; padding: 10px 14px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5B6170">Version</span><span style="font-size: 15px; font-weight: 600">WSL 2</span></div>
+<div style="flex: 1; padding: 10px 14px; border-left: 1px solid #E3E6EB; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5B6170">On disk</span><span style="font-size: 15px; font-weight: 600">18.6 GB</span></div>
+<div style="flex: 1; padding: 10px 14px; border-left: 1px solid #E3E6EB; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5B6170">Backed up</span><span style="font-size: 15px; font-weight: 600">2 d ago</span></div>
+</div>
+</div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 650">How it maps onto MyGo 1.0</h2>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; overflow-x: auto">
+<table style="width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.45">
+<thead><tr style="text-align: left; color: #5B6170; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em"><th style="padding: 12px 18px; font-weight: 600">Design part</th><th style="padding: 12px 18px; font-weight: 600">MyGo 1.0</th><th style="padding: 12px 18px; font-weight: 600">Replaces in 0.1.7</th></tr></thead>
+<tbody style="font-size: 13px">
+<tr style="border-top: 1px solid #EDEFF3"><td style="padding: 10px 18px">Sidebar with groups and counts</td><td style="padding: 10px 18px; font-family: 'Cascadia Mono', Consolas, monospace">ui.Sidebar · SidebarSection · ui.Badge</td><td style="padding: 10px 18px; color: #4A505E">Hand-drawn nav rows</td></tr>
+<tr style="border-top: 1px solid #EDEFF3"><td style="padding: 10px 18px">Search or run (Ctrl K)</td><td style="padding: 10px 18px; font-family: 'Cascadia Mono', Consolas, monospace">ui/command.Palette · ui.Shortcut</td><td style="padding: 10px 18px; color: #4A505E">New</td></tr>
+<tr style="border-top: 1px solid #EDEFF3"><td style="padding: 10px 18px">Object page tabs, view switch</td><td style="padding: 10px 18px; font-family: 'Cascadia Mono', Consolas, monospace">ui.Tabs · ui.TabPanels · ui.Segmented</td><td style="padding: 10px 18px; color: #4A505E">Segments plus stacked cards</td></tr>
+<tr style="border-top: 1px solid #EDEFF3"><td style="padding: 10px 18px">Command bar, ⋯, Back up ▾</td><td style="padding: 10px 18px; font-family: 'Cascadia Mono', Consolas, monospace">ui.Toolbar · ui.MenuButton · ui.SplitButton</td><td style="padding: 10px 18px; color: #4A505E">Button grid, "More actions"</td></tr>
+<tr style="border-top: 1px solid #EDEFF3"><td style="padding: 10px 18px">Disk meters, usage chart</td><td style="padding: 10px 18px; font-family: 'Cascadia Mono', Consolas, monospace">ui.Meter · ui/chart</td><td style="padding: 10px 18px; color: #4A505E">Custom bar()</td></tr>
+<tr style="border-top: 1px solid #EDEFF3"><td style="padding: 10px 18px">Breadcrumbs, step flows, toasts</td><td style="padding: 10px 18px; font-family: 'Cascadia Mono', Consolas, monospace">ui.Breadcrumbs · ui.Stepper · c.Toast</td><td style="padding: 10px 18px; color: #4A505E">Text links, numbered text, none</td></tr>
+<tr style="border-top: 1px solid #EDEFF3"><td style="padding: 10px 18px">Lists and tables</td><td style="padding: 10px 18px; font-family: 'Cascadia Mono', Consolas, monospace">ui.List · ui.Table · ui.For (keyed rows)</td><td style="padding: 10px 18px; color: #4A505E">Whole-frame tables</td></tr>
+<tr style="border-top: 1px solid #EDEFF3"><td style="padding: 10px 18px">Hover, pressed, selected looks</td><td style="padding: 10px 18px; font-family: 'Cascadia Mono', Consolas, monospace">s.Hover · s.Pressed · s.Checked · s.LightDark</td><td style="padding: 10px 18px; color: #4A505E">Per-frame if row.Hovered()</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+</body>
+</html>

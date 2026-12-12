@@ -81,7 +81,7 @@ func (h *host) Terminal(title string, argv []string) (gui.Term, error) {
 type term struct{ t *terminal.Terminal }
 
 // View draws the terminal.
-func (t *term) View(c *ui.Context) ui.Element { return terminal.View(c, t.t) }
+func (t *term) View() ui.Element { return terminal.View(t.t) }
 
 // Done reports whether the program exited.
 func (t *term) Done() bool {

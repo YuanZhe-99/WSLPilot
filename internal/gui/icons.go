@@ -82,3 +82,12 @@ var (
 	winRestore  = windowGlyph(`<path d="M2.5 2.5V.5h7v7h-2"/><rect x=".5" y="2.5" width="7" height="7"/>`)
 	winClose    = windowGlyph(`<path d="M0 0l10 10M10 0 0 10"/>`)
 )
+
+// Icons the 2.0 design adds.
+var (
+	iconMore   = lucide(`<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>`)
+	iconPause  = lucide(`<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>`)
+	iconLink   = lucide(`<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>`)
+	iconBroom  = lucide(`<path d="m13 11 9-9"/><path d="M14.6 12.6c.8.8.9 2.1.2 3L10 22l-8-8 6.4-4.8c.9-.7 2.2-.6 3 .2Z"/><path d="m6.8 10.4 6.8 6.8"/>`)
+	iconWindow = lucide(`<rect width="20" height="16" x="2" y="4" rx="2"/><path d="M2 8h20"/>`)
+)

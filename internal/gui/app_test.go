@@ -1,13 +1,14 @@
 package gui
 
 import (
+	"archive/tar"
+	"bytes"
 	"context"
-	"errors"
 	"fmt"
-	"io"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -17,192 +18,116 @@ import (
 	"github.com/YuanZhe-99/WSLPilot/internal/capability"
 	"github.com/YuanZhe-99/WSLPilot/internal/compose"
 	"github.com/YuanZhe-99/WSLPilot/internal/core"
-	"github.com/YuanZhe-99/WSLPilot/internal/jobs"
 	"github.com/YuanZhe-99/WSLPilot/internal/procexec"
-	"github.com/YuanZhe-99/WSLPilot/internal/scheduler"
-	"github.com/YuanZhe-99/WSLPilot/internal/store"
 	"github.com/YuanZhe-99/WSLPilot/internal/volume"
-	"github.com/YuanZhe-99/WSLPilot/internal/wsl"
 	"github.com/YuanZhe-99/WSLPilot/internal/wslc"
 	L "github.com/YuanZhe-99/WSLPilot/locales"
 )
 
-// fakeHost records what the GUI asks of the system.
-type fakeHost struct {
-	mu        sync.Mutex
-	terminals [][]string
-	ops       []WindowOp
-	language  string
-}
+// allPages are the pages in sidebar order.
+var allPages = []string{PageDashboard, PageWSL, PageWSLc, PageCompose, PageVolumes, PageBackups, PageTerminal, PageTasks}
 
-func (h *fakeHost) PickFiles(string, bool, ...string) []string      { return nil }
-func (h *fakeHost) PickSave(string, string) string                  { return "" }
-func (h *fakeHost) OpenPath(string)                                 {}
-func (h *fakeHost) OpenURL(string)                                  {}
-func (h *fakeHost) Notify(string, string)                           {}
-func (h *fakeHost) SetOpenAtLogin(bool) error                       { return nil }
-func (h *fakeHost) OpenAtLogin() bool                               { return false }
-func (h *fakeHost) SetTheme(string)                                 {}
-func (h *fakeHost) SetLanguage(tag string)                          { h.language = tag }
-func (h *fakeHost) Window(op WindowOp)                              { h.mu.Lock(); h.ops = append(h.ops, op); h.mu.Unlock() }
-func (h *fakeHost) Maximized() bool                                 { return false }
-func (h *fakeHost) UpdatesEnabled() bool                            { return false }
-func (h *fakeHost) CheckUpdate(context.Context) (*AppUpdate, error) { return nil, nil }
-func (h *fakeHost) Relaunch()                                       {}
-func (h *fakeHost) IdleSeconds() float64                            { return 0 }
-func (h *fakeHost) Terminal(title string, argv []string) (Term, error) {
-	h.mu.Lock()
-	h.terminals = append(h.terminals, argv)
-	h.mu.Unlock()
-	return fakeTerm{}, nil
-}
-
-type fakeTerm struct{}
-
-func (fakeTerm) View(c *ui.Context) ui.Element { return ui.Text(c, "terminal") }
-func (fakeTerm) Done() bool                    { return false }
-func (fakeTerm) Close()                        {}
-
-// fakeCmd answers commands by their argument line.
-type fakeCmd struct {
-	mu   sync.Mutex
-	out  map[string]string
-	runs []string
-}
-
-func (f *fakeCmd) run(ctx context.Context, name string, args ...string) (string, error) {
-	key := strings.Join(args, " ")
-	f.mu.Lock()
-	f.runs = append(f.runs, name+" "+key)
-	out, ok := f.out[key]
-	f.mu.Unlock()
-	if !ok {
-		return "", &procexec.ExitError{Name: name, Args: args, Code: 1}
-	}
-	return out, nil
-}
-
-func (f *fakeCmd) stream(ctx context.Context, s procexec.Spec) error {
-	out, err := f.run(ctx, s.Name, s.Args...)
-	if s.Stdout != nil {
-		io.WriteString(s.Stdout, out)
-	}
-	return err
-}
-
-func (f *fakeCmd) ran(sub string) bool {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, r := range f.runs {
-		if strings.Contains(r, sub) {
-			return true
+// Every page, the settings sheet and the palette follow MyGo's rules for
+// signals: no writes while a view builds, no signal read where nothing
+// follows it, no Watch or Effect that reads none.
+func TestPagesFollowSignalRules(t *testing.T) {
+	a, _, _ := testApp(t)
+	withWSLc(a)
+	a.k.Projects.Save(demoProject(t))
+	tt := ui.NewTester(a.View, 1300, 820)
+	check := func(where string) {
+		t.Helper()
+		frames(tt, 20)
+		if w := ours(tt.OwnedWrites()); len(w) > 0 {
+			t.Errorf("%s: writes while building: %q", where, w)
+		}
+		if u := ours(tt.Untracked()); len(u) > 0 {
+			t.Errorf("%s: reads nothing follows: %q", where, u)
+		}
+		if e := ours(tt.StaticEffects()); len(e) > 0 {
+			t.Errorf("%s: effects that never run again: %q", where, e)
 		}
 	}
-	return false
+	for _, p := range allPages {
+		a.page.Set(p)
+		check(p)
+	}
+	a.page.Set(PageWSL)
+	settle(t, tt, func() bool { return len(a.wsl.distros) > 0 })
+	a.wsl.sel.Set("Debian")
+	check("wsl detail")
+	a.distroSettings("Debian", 0)
+	check("distro settings")
+	a.wsl.settingsFor.Set("")
+	a.page.Set(PageWSLc)
+	settle(t, tt, func() bool { return a.ctr.loaded })
+	a.ctr.sel.Set(a.ctr.list[0].ID)
+	check("container detail")
+	a.page.Set(PageCompose)
+	settle(t, tt, func() bool { return a.cmp.loaded && len(a.cmp.projects) == 1 })
+	a.cmp.sel.Set(a.cmp.projects[0].ID)
+	check("compose project")
+	for _, sec := range []settingsSection{setGeneral, setBackups, setContainers, setAbout} {
+		a.openSettings(sec)
+		check("settings " + sectionName(sec))
+	}
+	a.settingsOpen.Set(false)
+	a.palette.open.Set(true)
+	check("palette")
 }
 
-func fixture(t *testing.T, path string) string {
-	b, err := os.ReadFile("../" + path)
-	if err != nil {
+// ours drops findings inside MyGo itself (command.Palette reads the theme
+// untracked in beta.11; doc/en-us/upstream.md).
+func ours(found []string) []string {
+	var out []string
+	for _, f := range found {
+		if !strings.Contains(f, "/egoist/mygo@") {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// Every page opens from the sidebar, and folding the sidebar keeps the
+// pages reachable and is remembered.
+func TestSidebarNavigatesAndFolds(t *testing.T) {
+	a, _, _ := testApp(t)
+	tt := ui.NewTester(a.View, 1300, 820)
+	labels := []string{L.NavDashboard(), L.NavWSL(), L.NavWSLc(), L.NavCompose(), L.NavVolumes(), L.NavBackups(), L.NavTerminal(), L.NavTasks()}
+	click := func(i int) {
+		t.Helper()
+		if err := tt.Click(labels[i]); err != nil {
+			t.Fatalf("%s: %v", labels[i], err)
+		}
+		frames(tt, 2)
+		if a.page.Peek() != allPages[i] {
+			t.Errorf("%s opened %s", labels[i], a.page.Peek())
+		}
+	}
+	for i := len(labels) - 1; i >= 0; i-- {
+		click(i)
+	}
+	if err := tt.Click(L.SidebarFold()); err != nil {
 		t.Fatal(err)
 	}
-	return procexec.Decode(b)
-}
-
-// testApp builds an App over fakes whose updates run inline.
-func testApp(t *testing.T) (*App, *fakeCmd, *fakeHost) {
-	cmd := &fakeCmd{out: map[string]string{
-		"--list --verbose":         fixture(t, "wsl/testdata/3.0.3.0/list-verbose-utf16.txt"),
-		"--list --running --quiet": "Debian\n",
-		"--help":                   "--manage --compact",
-		"container list --all --no-trunc --format json":      fixture(t, "wslc/testdata/3.0.3.0/containers.jsonl"),
-		"image list --no-trunc --format json":                fixture(t, "wslc/testdata/3.0.3.0/images.jsonl"),
-		"stats --no-trunc --format json":                     fixture(t, "wslc/testdata/3.0.3.0/stats.jsonl"),
-		"volume list --quiet":                                "wslpilot-test-vol\nwslpilot-test-vhd\n",
-		"volume inspect wslpilot-test-vol wslpilot-test-vhd": fixture(t, "wslc/testdata/3.0.3.0/v-inspect.json"),
-		"network list --quiet --no-trunc":                    "",
-		"--terminate Debian":                                 "",
-		"--manage Debian --compact":                          "",
-	}}
-	cmd.out["container inspect bd5a5bc23b669c7023f4488cda09caa68cb4c14791e40da43eeaf10ff7e82652"] = fixture(t, "wslc/testdata/3.0.3.0/c-inspect.json")
-	w := &wsl.Client{Run: cmd.run, Stream: cmd.stream, ReadRegistry: func() []wsl.RegEntry { return nil }}
-	c := &wslc.Client{Run: cmd.run, Stream: cmd.stream}
-	st := &store.Store{Dir: t.TempDir()}
-	k := &core.Core{WSL: w, WSLc: c, Store: st, Jobs: &jobs.Manager{AuditPath: st.Path("audit.jsonl")},
-		Volumes: &volume.Pipeline{E: c}, Prober: &capability.Prober{WSL: w, WSLc: c}}
-	k.Backup = &backup.Runner{WSL: w, WSLc: c, Vol: k.Volumes}
-	k.Scheduler = &scheduler.Service{Store: st, Do: k.BackupTarget}
-	k.WireCompose(false)
-	// Each test app has its own backup folder, never the user's.
-	if err := k.SavePrefs(core.Prefs{BackupDir: t.TempDir()}); err != nil {
+	settle(t, tt, func() bool { return tt.HasText(L.SidebarUnfold()) && a.k.LoadPrefs().SidebarRail })
+	click(4)
+	if err := tt.Click(L.SidebarUnfold()); err != nil {
 		t.Fatal(err)
 	}
-	h := &fakeHost{}
-	var a *App
-	// Updates queue up and run on the test goroutine (drain), as
-	// Window.Update runs them on the UI thread. The closure keeps this test's
-	// channel: work left over from an earlier test must not read the
-	// variable while this one replaces it (race detector).
-	ch := make(chan func(), 1024)
-	pending = ch
-	a = New(k, h, func(fn func()) { ch <- fn })
-	// Background work writes into the store; it must end before the store's
-	// temporary folder is removed (cleanups run last first).
-	t.Cleanup(func() {
-		done := make(chan struct{})
-		go func() { a.bg.Wait(); close(done) }()
-		select {
-		case <-done:
-		case <-time.After(5 * time.Second):
-		}
-	})
-	a.probe = func(context.Context) capability.Report {
-		return capability.Report{WSL: wsl.Version{WSL: "3.0.3.0", Kernel: "6.18.54.1-1"}, Distros: []string{"Debian"}, WSLcErr: errors.New("not installed")}
-	}
-	return a, cmd, h
-}
-
-// pending holds UI updates from background work of the current test app.
-var pending chan func()
-
-// drain applies the queued updates.
-func drain() {
-	for {
-		select {
-		case fn := <-pending:
-			fn()
-		default:
-			return
-		}
-	}
-}
-
-// settle draws frames until cond holds (background work applies inline).
-func settle(t *testing.T, tt *ui.Tester, cond func() bool) {
-	t.Helper()
-	for i := 0; i < 200; i++ {
-		drain()
-		tt.Frame()
-		if cond() {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatalf("condition not reached; texts %q", tt.Texts())
+	settle(t, tt, func() bool { return tt.HasText(L.SidebarFold()) && !a.k.LoadPrefs().SidebarRail })
 }
 
 func TestDashboardShowsProbe(t *testing.T) {
 	a, _, _ := testApp(t)
-	tt := ui.NewTester(a.View, 1200, 780)
+	tt := ui.NewTester(a.View, 1300, 820)
 	if !tt.HasText(L.DashChecking()) {
 		t.Fatalf("before a probe: texts %q", tt.Texts())
 	}
 	a.Refresh()
-	settle(t, tt, func() bool { return a.wsl.loaded && tt.HasText(L.DashDistros(len(a.wsl.distros))) })
-	for _, want := range []string{L.DashReady(), L.DashNotFound(), L.DashComposeBuiltin()} {
-		if !tt.HasText(want) {
-			t.Errorf("missing %q in %q", want, tt.Texts())
-		}
+	settle(t, tt, func() bool { return a.wsl.loaded && tt.HasText(L.DashKpiDistros()) && tt.HasText(L.DashDiskUsage()) })
+	if !hasPart(tt, "WSL 3.0.3.0") {
+		t.Errorf("version missing: %q", tt.Texts())
 	}
 }
 
@@ -251,121 +176,53 @@ func TestRefreshRunsOneProbeAtATime(t *testing.T) {
 func TestWSLPageListsAndCompacts(t *testing.T) {
 	a, cmd, _ := testApp(t)
 	tt := ui.NewTester(a.View, 1300, 820)
-	if err := tt.Click(L.NavWSL()); err != nil {
-		t.Fatal(err)
-	}
-	settle(t, tt, func() bool {
-		return tt.HasText("Debian") && tt.HasText(L.WSLDefault()) && tt.HasText("wslpilot-test-d1")
-	})
-	a.selectDistro("Debian")
-	settle(t, tt, func() bool { return tt.HasText(L.WSLCompactOpen()) })
-	if err := tt.Click(L.WSLCompactOpen()); err != nil {
-		t.Fatal(err)
-	}
-	// The panel lists the steps; a backup first is on by default.
-	settle(t, tt, func() bool { return tt.HasText("2. " + L.WSLCompactStep2Official("Debian")) })
-	if !a.wsl.compactBackup {
+	tt.Click(L.NavWSL())
+	settle(t, tt, func() bool { return tt.HasText("Debian") && tt.HasText("wslpilot-test-d1") })
+	a.wsl.sel.Set("Debian")
+	a.openWSLDialog("compact", "Debian")
+	// The dialog lists the steps; a backup first is on by default.
+	settle(t, tt, func() bool { return tt.HasText(L.WSLCompactStep2Official("Debian")) })
+	if !a.wsl.in.backup.Peek() {
 		t.Error("backup first is off by default")
 	}
-	a.wsl.compactOpen = false
-	a.runCompact(a.wsl.distros[0], true, false)
+	a.wsl.open.Set(false)
+	d, _ := a.wsl.find("Debian")
+	a.runCompact(d, true, false)
 	settle(t, tt, func() bool { return cmd.ran("--manage Debian --compact") && a.k.Jobs.Active() == 0 })
 }
 
 func TestUnregisterNeedsTypedName(t *testing.T) {
 	a, cmd, _ := testApp(t)
-	tt := ui.NewTester(a.View, 1300, 1600)
+	tt := ui.NewTester(a.View, 1300, 820)
 	tt.Click(L.NavWSL())
 	settle(t, tt, func() bool { return len(a.wsl.distros) == 2 })
-	a.wsl.sel = 1
-	settle(t, tt, func() bool { return tt.HasText(L.WSLUnregister()) })
-	if err := tt.Click(L.WSLUnregister()); err != nil {
-		t.Fatal(err)
-	}
+	a.askUnregister("wslpilot-test-d1")
 	tt.Frame()
-	if !a.confirm.open || a.confirm.typeName != "wslpilot-test-d1" || !a.confirm.backup {
+	if !a.confirm.open.Peek() || a.confirm.typeName != "wslpilot-test-d1" || !a.confirm.backup.Peek() {
 		t.Fatalf("confirm %+v", a.confirm)
 	}
 	// The action stays disabled until the name is typed.
 	tt.Click(L.WSLUnregister())
-	tt.Frame()
+	frames(tt, 3)
 	if cmd.ran("--unregister") {
 		t.Fatal("unregistered without the typed name")
 	}
 }
 
-func TestContainersPage(t *testing.T) {
+func TestContainersPageOpensShell(t *testing.T) {
 	a, _, h := testApp(t)
-	a.report = &capability.Report{WSLc: wslc.Info{}}
-	a.report.WSLc.Client.Version = "3.0.3.0"
+	withWSLc(a)
 	tt := ui.NewTester(a.View, 1300, 820)
 	tt.Click(L.NavWSLc())
 	settle(t, tt, func() bool { return tt.HasText("wslpilot-test-c1") })
-	a.ctr.csel = 0
+	a.ctr.sel.Set(a.ctr.visible()[0].ID)
 	settle(t, tt, func() bool { return tt.HasText(L.CtrShell()) })
-	tt.Click(L.CtrShell())
-	tt.Frame()
-	if len(h.terminals) != 1 || h.terminals[0][0] != "wslc.exe" || a.page != PageTerminal {
-		t.Errorf("terminals %q page %s", h.terminals, a.page)
-	}
-}
-
-func TestVolumesAndBackupsPages(t *testing.T) {
-	a, _, _ := testApp(t)
-	tt := ui.NewTester(a.View, 1300, 820)
-	tt.Click(L.NavVolumes())
-	settle(t, tt, func() bool { return tt.HasText("wslpilot-test-vhd") })
-	tt.Click(L.NavBackups())
-	settle(t, tt, func() bool { return a.bk.loaded })
-	if !tt.HasText(L.BkChooseFolder()) {
-		t.Errorf("restore view: %q", tt.Texts())
-	}
-	tt.Click(L.BkPlans())
-	tt.Frame()
-	tt.Click(L.BkNewPlan())
-	settle(t, tt, func() bool { return a.bk.plan.options != nil })
-	if a.bk.dlg != "plan" {
-		t.Errorf("plan dialog not open")
-	}
-}
-
-func TestComposePageAddsProject(t *testing.T) {
-	a, _, _ := testApp(t)
-	dir := t.TempDir()
-	file := dir + `\compose.yaml`
-	os.WriteFile(file, []byte("services:\n  web:\n    image: alpine:3.20\n    privileged: true\n"), 0o644)
-	p, err := compose.NewProject("wslpilot-test-ui", file)
-	if err != nil {
+	if err := tt.Click(L.CtrShell()); err != nil {
 		t.Fatal(err)
 	}
-	a.k.Projects.Save(p)
-	tt := ui.NewTester(a.View, 1300, 820)
-	tt.Click(L.NavCompose())
-	settle(t, tt, func() bool { return tt.HasText("wslpilot-test-ui") })
-	a.cmp.sel = 0
-	// Unsupported keys are reported as errors, never ignored.
-	settle(t, tt, func() bool {
-		for _, s := range tt.Texts() {
-			if strings.Contains(s, "privileged") {
-				return true
-			}
-		}
-		return false
-	})
-}
-
-func TestSidebarNavigatesEveryPage(t *testing.T) {
-	a, _, _ := testApp(t)
-	tt := ui.NewTester(a.View, 1300, 820)
-	for _, p := range []string{L.NavWSL(), L.NavWSLc(), L.NavCompose(), L.NavVolumes(), L.NavBackups(), L.NavTerminal(), L.NavTasks(), L.NavDashboard()} {
-		if err := tt.Click(p); err != nil {
-			t.Fatalf("%s: %v", p, err)
-		}
-		tt.Frame()
-		tt.Frame()
-	}
-	if a.page != PageDashboard {
-		t.Errorf("page %s", a.page)
+	frames(tt, 2)
+	if len(h.terminals) != 1 || h.terminals[0][0] != "wslc.exe" || a.page.Peek() != PageTerminal {
+		t.Errorf("terminals %q page %s", h.terminals, a.page.Peek())
 	}
 }
 
@@ -377,76 +234,232 @@ func TestFriendlyError(t *testing.T) {
 }
 
 func TestRunSpecParsesDialog(t *testing.T) {
-	s := runSpec(ctrInput{image: "nginx", ports: "8080:80, 127.0.0.1:53:53/udp", env: "A=1\n\nB=2", volumes: `C:\My Data:/data:ro` + "\nweb:/srv", restart: "always"})
-	if len(s.Ports) != 2 || s.Ports[1].Protocol != "udp" || s.Ports[1].HostIP != "127.0.0.1" || len(s.Env) != 2 {
-		t.Errorf("spec %+v", s)
+	var p containersPage
+	p.init()
+	in := &p.in
+	in.image.Set("nginx")
+	in.ports.Set("8080:80, 127.0.0.1:53:53/udp")
+	in.env.Set("A=1\n\nB=2")
+	in.volumes.Set(`C:\My Data:/data:ro` + "\nweb:/srv")
+	in.restart.Set("always")
+	sp := runSpec(in)
+	if len(sp.Ports) != 2 || sp.Ports[1].Protocol != "udp" || sp.Ports[1].HostIP != "127.0.0.1" || len(sp.Env) != 2 {
+		t.Errorf("spec %+v", sp)
 	}
-	if len(s.Mounts) != 2 || s.Mounts[0].Type != "bind" || s.Mounts[0].Source != `C:\My Data` || !s.Mounts[0].ReadOnly || s.Mounts[1].Type != "volume" {
-		t.Errorf("mounts %+v", s.Mounts)
+	if len(sp.Mounts) != 2 || sp.Mounts[0].Type != "bind" || sp.Mounts[0].Source != `C:\My Data` || !sp.Mounts[0].ReadOnly || sp.Mounts[1].Type != "volume" {
+		t.Errorf("mounts %+v", sp.Mounts)
 	}
-	if s.Labels["io.wslpilot.restart"] != "always" {
-		t.Errorf("labels %v", s.Labels)
+	if sp.Labels["io.wslpilot.restart"] != "always" {
+		t.Errorf("labels %v", sp.Labels)
 	}
 }
 
-func TestContainersSessionSwitch(t *testing.T) {
+// ctrWith is a container in a state, with labels, mounting volumes.
+func ctrWith(running bool, labels map[string]string, vols ...string) wslc.Container {
+	var c wslc.Container
+	c.State.Running = running
+	c.Labels = labels
+	for _, v := range vols {
+		c.Mounts = append(c.Mounts, wslc.Mount{Type: "volume", Name: v})
+	}
+	return c
+}
+
+// A cleanup keeps volumes a running container uses and those of added
+// Compose projects (even down), and takes those only stopped containers
+// use when it removes the stopped containers too.
+func TestCleanupVolumes(t *testing.T) {
+	vols := []wslc.Volume{
+		{Name: "in-use"},
+		{Name: "stopped-only"},
+		{Name: "loose"},
+		{Name: "proj_db", Labels: map[string]string{compose.LabelProject: "proj"}},
+		{Name: "gone_db", Labels: map[string]string{compose.LabelProject: "gone"}},
+		{Name: "helped"},
+	}
+	cs := []wslc.Container{
+		ctrWith(true, nil, "in-use"),
+		ctrWith(false, nil, "stopped-only"),
+		ctrWith(true, map[string]string{volume.HelperLabel: "1"}, "helped"),
+	}
+	owned := func(p string) bool { return p == "proj" }
+	if got := cleanupVolumes(vols, cs, true, owned); !slices.Equal(got, []string{"stopped-only", "loose", "gone_db", "helped"}) {
+		t.Errorf("with stopped removed: %v", got)
+	}
+	if got := cleanupVolumes(vols, cs, false, owned); !slices.Equal(got, []string{"loose", "gone_db", "helped"}) {
+		t.Errorf("stopped kept: %v", got)
+	}
+}
+
+// The dialog runs the chosen prunes in order and leaves volumes alone
+// unless asked.
+func TestCleanupRunsChosenPrunes(t *testing.T) {
 	a, cmd, _ := testApp(t)
-	cmd.out["info --format json"] = fixture(t, "wslc/testdata/3.0.3.0/info-two-sessions.json")
-	cmd.out["--session wslpilot-test-sess container list --all --no-trunc --format json"] = ""
+	withWSLc(a)
+	for _, k := range []string{"container prune --force", "network prune --force", "image prune --force --all"} {
+		cmd.out[k] = "Deleted:\n"
+	}
 	tt := ui.NewTester(a.View, 1300, 820)
 	tt.Click(L.NavWSLc())
-	settle(t, tt, func() bool { return len(a.ctr.sessions) == 2 && a.ctr.choice == "wslc-cli-user" })
-	a.ctr.choice = "wslpilot-test-sess"
-	a.selectSession(a.ctr.choice)
-	settle(t, tt, func() bool {
-		return cmd.ran("--session wslpilot-test-sess container list") && tt.HasText(L.CtrOtherSession("wslpilot-test-sess"))
-	})
-	a.selectSession("wslc-cli-user")
-	if a.wc() != a.k.WSLc {
-		t.Error("default session not restored")
+	settle(t, tt, func() bool { return a.ctr.loaded })
+	a.openCleanup()
+	settle(t, tt, func() bool { return tt.HasText(L.CtrCleanupImagesAll()) })
+	if err := tt.Click(L.CtrCleanupImagesAll()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	a.ctr.open.Set(false)
+	a.runCleanup(cleanupChoice{containers: true, networks: true, images: true, allImages: a.ctr.clean.allImages.Peek()})
+	settle(t, tt, func() bool { return cmd.ran("image prune --force --all") })
+	for _, k := range []string{"container prune --force", "network prune --force"} {
+		if !cmd.ran(k) {
+			t.Errorf("did not run %s", k)
+		}
+	}
+	if cmd.ran("volume prune") || cmd.ran("volume remove") {
+		t.Error("touched volumes without being asked")
 	}
 }
 
-func TestSettingsSheet(t *testing.T) {
+// A project that was taken down has no containers, but its volumes still
+// hold its data: Remove unused must leave them alone (regression).
+func TestRemoveUnusedKeepsProjectVolumes(t *testing.T) {
 	a, _, _ := testApp(t)
-	tt := ui.NewTester(a.View, 1300, 820)
-	a.openSettings(setAbout)
-	settle(t, tt, func() bool { return tt.HasText(L.SetAboutUpdates()) && tt.HasText(L.SetLicenses()) })
-	// A development build cannot update itself and says so.
-	if !tt.HasText(L.UpdUnavailable()) {
-		t.Errorf("texts %q", tt.Texts())
+	a.vol.list = []wslc.Volume{
+		{Name: "demo_db", Labels: map[string]string{compose.LabelProject: "demo"}},
+		{Name: "gone_db", Labels: map[string]string{compose.LabelProject: "gone"}},
+		{Name: "loose"},
 	}
-	a.settingsQ = L.SetCloseWindow()
-	settle(t, tt, func() bool { return len(searchSettings(settingsHits(), a.settingsQ)) > 0 })
+	a.cmp.projects = []*compose.Project{{Name: "demo"}}
+	if got := a.unusedVolumes(); !slices.Equal(got, []string{"gone_db", "loose"}) {
+		t.Fatalf("unused %v", got)
+	}
 }
 
-// Regression: the dashboard loads projects and volumes first, which used to
-// skip the pages' own setup, so Compose opened the first project and the
-// import panel started on "replace".
-func TestPagesLoadedByDashboardStartUnselected(t *testing.T) {
-	a, _, _ := testApp(t)
+// demoProject writes a project with a bind folder inside its folder, a
+// named volume and an external volume.
+func demoProject(t *testing.T) *compose.Project {
 	dir := t.TempDir()
-	os.WriteFile(dir+`\compose.yaml`, []byte("services:\n  web:\n    image: alpine:3.20\n"), 0o644)
-	p, err := compose.NewProject("wslpilot-test-ui", dir+`\compose.yaml`)
+	os.MkdirAll(filepath.Join(dir, "vc-data"), 0o755)
+	os.WriteFile(filepath.Join(dir, "vc-data", "a.txt"), []byte("12345"), 0o644)
+	file := filepath.Join(dir, "compose.yaml")
+	os.WriteFile(file, []byte(`services:
+  web:
+    image: alpine:3.20
+    ports: ["127.0.0.1:8080:80"]
+    volumes:
+      - ./vc-data:/data
+      - db:/var/lib/db
+      - shared:/shared:ro
+volumes:
+  db: {}
+  shared:
+    external: true
+    name: wslpilot-test-shared
+`), 0o644)
+	p, err := compose.NewProject("wslpilot-test-data", file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.k.Projects.Save(p)
-	a.report = &capability.Report{WSL: wsl.Version{WSL: "3.0.3.0"}}
-	a.report.WSLc.Client.Version = "3.0.3.0"
-	tt := ui.NewTester(a.View, 1300, 820)
-	settle(t, tt, func() bool { return a.cmp.loaded && a.vol.loaded })
-	a.page = PageCompose
-	tt.Frame()
-	if a.cmp.sel != -1 || a.vol.sel != -1 || !a.vol.imp.newVolume || !a.vol.imp.check {
-		t.Errorf("compose sel %d, volume sel %d, import %+v", a.cmp.sel, a.vol.sel, a.vol.imp)
+	return p
+}
+
+// ProjectData lists the folders, volumes and external volumes a project
+// backup is built from, and what each service mounts.
+func TestProjectData(t *testing.T) {
+	a, _, _ := testApp(t)
+	p := demoProject(t)
+	d, err := a.k.ProjectData(context.Background(), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Folders) != 1 || d.Folders[0].Relative != "vc-data" || !slices.Equal(d.Folders[0].Services, []string{"web"}) {
+		t.Errorf("folders %+v", d.Folders)
+	}
+	if len(d.Volumes) != 1 || d.Volumes[0].Name != "wslpilot-test-data_db" || d.Volumes[0].Key != "db" {
+		t.Errorf("volumes %+v", d.Volumes)
+	}
+	if !slices.Equal(d.External, []string{"wslpilot-test-shared"}) {
+		t.Errorf("external %v", d.External)
+	}
+	sd := d.Services["web"]
+	if !slices.Equal(sd.Ports, []string{"127.0.0.1:8080 → 80"}) || len(sd.Mounts) != 3 || sd.Mounts[0].Display != "./vc-data" || sd.Mounts[0].Kind != core.MountFolder {
+		t.Errorf("service %+v", sd)
 	}
 }
 
-// Regression: the appearance and close segments listened for OnClick, which
-// a segmented control never fires, so choosing one saved nothing.
-func TestSettingsSegmentsSave(t *testing.T) {
+// The project page reports unsupported keys (never drops them), lists the
+// project's data, and its backup dialog says external volumes are left
+// out.
+func TestComposeProjectPage(t *testing.T) {
 	a, _, _ := testApp(t)
+	p := demoProject(t)
+	os.WriteFile(p.Files[0], []byte("services:\n  web:\n    image: alpine:3.20\n    privileged: true\n    volumes: [\"./vc-data:/data\", \"shared:/shared\"]\nvolumes:\n  shared:\n    external: true\n    name: wslpilot-test-shared\n"), 0o644)
+	a.k.Projects.Save(p)
+	tt := ui.NewTester(a.View, 1300, 820)
+	tt.Click(L.NavCompose())
+	settle(t, tt, func() bool { return tt.HasText("wslpilot-test-data") })
+	a.cmp.sel.Set(a.cmp.projects[0].ID)
+	settle(t, tt, func() bool { return hasPart(tt, "privileged") })
+	a.cmp.tab.Set(cmpTabData)
+	settle(t, tt, func() bool { return tt.HasText("./vc-data") && tt.HasText(L.DataExternal()) })
+	a.openComposeDialog("backup")
+	settle(t, tt, func() bool { return tt.HasText(L.CmpBackUpExternal("wslpilot-test-shared")) })
+}
+
+// Deleting a repository version from the Backups page leaves the other
+// version restorable; the message says data moves on to later versions.
+func TestDeleteRepositoryVersionFromBackups(t *testing.T) {
+	a, _, _ := testApp(t)
+	ctx := context.Background()
+	writeVersions(t, a, "wslpilot-test-del", 2)
+	tt := ui.NewTester(a.View, 1300, 820)
+	tt.Click(L.NavBackups())
+	settle(t, tt, func() bool { return a.bk.loaded && len(a.bk.groups) == 1 && len(a.bk.groups[0].Items) == 2 })
+	if !tt.HasText("wslpilot-test-del") {
+		t.Errorf("source not listed: %q", tt.Texts())
+	}
+	it := a.bk.groups[0].Items[0]
+	if !a.canDelete(it) {
+		t.Fatal("a repository version in this PC's folder cannot be deleted")
+	}
+	a.deleteVersion(it)
+	settle(t, tt, func() bool { return tt.HasText(L.BkDeleteRepoMessage()) })
+	if err := tt.Click(L.Delete()); err != nil {
+		t.Fatal(err)
+	}
+	settle(t, tt, func() bool { return a.bk.loaded && len(a.bk.groups) == 1 && len(a.bk.groups[0].Items) == 1 })
+	if err := backup.Verify(ctx, a.bk.groups[0].Items[0]); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The plan editor offers every source and refuses a plan without one.
+func TestPlanEditor(t *testing.T) {
+	a, _, _ := testApp(t)
+	tt := ui.NewTester(a.View, 1300, 820)
+	a.show(PageBackups)
+	a.bk.view.Set(1)
+	frames(tt, 3)
+	a.editPlan(nil)
+	settle(t, tt, func() bool { return a.bk.plan.options != nil && tt.HasText(L.BkDistro("Debian")) })
+	a.bk.plan.name.Set("wslpilot-test-plan")
+	if _, err := a.bk.plan.buildPlan(); err == nil || err.Error() != L.BkNeedTarget() {
+		t.Errorf("no target: %v", err)
+	}
+	if err := tt.Click(L.BkDistro("Debian")); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	pl, err := a.bk.plan.buildPlan()
+	if err != nil || len(pl.Targets) != 1 || pl.Targets[0].Name != "Debian" {
+		t.Errorf("plan %+v, %v", pl, err)
+	}
+}
+
+// Settings: segments and the language select save, and search finds rows.
+func TestSettingsSave(t *testing.T) {
+	a, _, h := testApp(t)
 	tt := ui.NewTester(a.View, 1300, 820)
 	a.openSettings(setGeneral)
 	settle(t, tt, func() bool { return tt.HasText(L.SetThemeLight()) })
@@ -457,6 +470,24 @@ func TestSettingsSegmentsSave(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(t, tt, func() bool { return a.Prefs().Theme == "dark" && a.Prefs().CloseQuits })
+	if err := tt.Click(languageLabel("")); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("简体中文"); err != nil {
+		t.Fatal(err)
+	}
+	settle(t, tt, func() bool { return h.language == "zh-Hans" && a.Prefs().Language == "zh-Hans" })
+	a.settingsQ.Set(L.SetCloseWindow())
+	settle(t, tt, func() bool { return len(searchSettings(settingsHits(), a.settingsQ.Peek())) > 0 })
+}
+
+// Start in the tray is on by default.
+func TestLoginToTrayDefault(t *testing.T) {
+	a, _, _ := testApp(t)
+	if !a.LoginToTray() {
+		t.Fatal("a start at sign-in should stay in the tray by default")
+	}
 }
 
 // WSLPilot draws its own window buttons on Windows; each reaches the host.
@@ -475,5 +506,34 @@ func TestWindowButtons(t *testing.T) {
 	want := []WindowOp{WindowMinimize, WindowToggleMaximize, WindowClose}
 	if fmt.Sprint(h.ops) != fmt.Sprint(want) {
 		t.Errorf("ops %v, want %v", h.ops, want)
+	}
+}
+
+// writeVersions writes n small versions of a volume into the app's
+// backup repository, a minute apart.
+func writeVersions(t *testing.T, a *App, name string, n int) {
+	t.Helper()
+	w := &backup.RepoWriter{Dir: filepath.Join(a.backupDir(), "Repository")}
+	for i := 0; i < n; i++ {
+		var b bytes.Buffer
+		tw := tar.NewWriter(&b)
+		tw.WriteHeader(&tar.Header{Name: "f", Typeflag: tar.TypeReg, Mode: 0o644, Size: 1})
+		tw.Write([]byte{byte('a' + i)})
+		tw.Close()
+		meta := backup.Meta{Source: backup.Source{Kind: backup.SourceVolume, Name: name}, Time: time.Unix(int64(1700000000+i*60), 0), Consistent: true}
+		if _, err := w.Write(context.Background(), &b, meta); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// A command that fails without a message never shows its command line or
+// exit code in the main interface (regression: the distro settings page
+// showed the wsl.exe call).
+func TestFriendlyErrorWithoutMessage(t *testing.T) {
+	err := fmt.Errorf("read /etc/wsl.conf: %w", &procexec.ExitError{Name: "wsl.exe", Args: []string{"--distribution", "Debian"}, Code: 1})
+	got := friendlyError(err)
+	if strings.Contains(got, "--distribution") || strings.Contains(got, "exit code") || !strings.Contains(got, L.ErrNoMessage("wsl.exe")) {
+		t.Errorf("got %q", got)
 	}
 }

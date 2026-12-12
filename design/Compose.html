@@ -4,90 +4,124 @@
 <meta charset="utf-8">
 <title>Compose project</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
 <style>
 body{margin:0}
-a{color:#0B5CD5}a:hover{color:#08449E}
+a{color:#2457D6}a:hover{color:#1C46B0}
+.nv{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 10px;border-radius:6px;text-decoration:none;color:#17181C;font-size:14px}
+.nv:hover{background:#E3E7EE;color:#17181C}
+.nv.on{background:#FFFFFF;font-weight:600;box-shadow:inset 3px 0 0 #2457D6,0 1px 2px rgba(16,24,40,.08)}
+.ct{margin-left:auto;font-size:12px;color:#5B6170;font-weight:400}
+.sec{font-size:12px;font-weight:600;color:#5B6170;padding:14px 10px 4px}
+.wb{width:44px;height:36px;display:inline-flex;align-items:center;justify-content:center;color:#4A505E;border:0;background:transparent}
+.btn{min-height:32px;padding:0 14px;border-radius:6px;border:1px solid #DADEE5;background:#FFFFFF;color:#17181C;font:inherit;font-size:14px;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.btn.pri{background:#2457D6;border-color:#2457D6;color:#FFFFFF;font-weight:600}
+.tile{display:flex;flex-direction:column;gap:6px;padding:16px;border:1px solid #E3E6EB;border-radius:8px;background:#FFFFFF;text-decoration:none;color:#17181C}
+.tile:hover{border-color:#C9D3E6;color:#17181C}
+.tab{padding:10px 2px;margin-right:22px;font-size:14px;color:#4A505E;text-decoration:none;border-bottom:2px solid transparent;display:inline-flex;align-items:center;gap:6px}
+.tab.on{color:#17181C;font-weight:600;border-bottom-color:#2457D6}
+.seg{min-height:28px;padding:0 10px;border:0;border-radius:4px;background:transparent;font:inherit;font-size:14px;display:inline-flex;align-items:center;gap:6px;color:#17181C}
+.svc{border:1px solid #E3E6EB;border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.mnt{display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 0;border-top:1px solid #F0F2F5}
+.mono{font-family:'Cascadia Mono',Consolas,monospace;font-size:12px}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:7px 0;border-top:1px solid #F0F2F5}
 </style>
 </head>
 <body>
-<div style="font-family: 'Segoe UI Variable', 'Segoe UI', Inter, system-ui, sans-serif; color: #1B1B1F; background: #F6F7F9; min-height: 800px; display: flex; flex-wrap: wrap">
-<nav aria-label="Main" style="flex: 1 1 220px; max-width: 248px; background: #EEF1F6; border-right: 1px solid #E1E5EC; padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
-<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px">
-<img src="../resources/icon.png" alt="" style="width: 28px; height: 28px">
-<span style="font-size: 16px; font-weight: 600">WSLPilot</span>
+<div style="font-family: 'Segoe UI Variable Text', 'Segoe UI', Inter, system-ui, sans-serif; color: #17181C; background: #EEF1F5; min-height: 820px; display: flex; flex-wrap: wrap; padding: 0 8px 8px 0; box-sizing: border-box">
+
+<nav aria-label="Main" style="flex: 1 1 232px; max-width: 232px; padding: 14px 10px 10px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 2px 8px 12px"><img src="/_blob/5f9e6ebf7d1946ef22ac364ae2efc5a3" alt="" style="width: 26px; height: 26px"><span style="font-size: 15px; font-weight: 650">WSLPilot</span></div>
+<a href="#" style="display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 10px; margin-bottom: 8px; border-radius: 6px; background: #FFFFFF; border: 1px solid #DFE3EA; color: #5B6170; font-size: 13px; text-decoration: none"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Search or run<span style="margin-left: auto; font-size: 11px; border: 1px solid #DFE3EA; border-radius: 4px; padding: 0 5px">Ctrl K</span></a>
+<a class="nv" href="index.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Dashboard</a>
+<div class="sec">Workloads</div>
+<a class="nv" href="WSL.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg>WSL<span class="ct">3</span></a>
+<a class="nv" href="Containers.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Containers<span class="ct">3 / 5</span></a>
+<a class="nv on" href="Compose.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Compose<span class="ct">2</span></a>
+<div class="sec">Data</div>
+<a class="nv" href="Volumes.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Volumes<span class="ct">4</span></a>
+<a class="nv" href="Backups.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>Backups</a>
+<div class="sec">Tools</div>
+<a class="nv" href="#"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7l5 5-5 5M12 17h7"/></svg>Terminal</a>
+<a class="nv" href="#"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Tasks<span style="margin-left: auto; font-size: 11px; font-weight: 600; color: #FFFFFF; background: #2457D6; border-radius: 99px; padding: 1px 7px">1</span></a>
+<div style="flex-grow: 1; min-height: 16px"></div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px; font-size: 12px; color: #4A505E"><span style="width: 8px; height: 8px; border-radius: 50%; background: #1E7B3E"></span>WSL 3.0.3 · ready</div>
+<div style="display: flex; align-items: center; gap: 2px; padding: 0 2px">
+<a class="nv" href="Settings.html" style="flex: 1"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Settings</a>
+<a class="nv" href="DashboardDark.html" aria-label="Switch to dark appearance"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></a>
 </div>
-<a href="index.html" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Dashboard</a>
-<a href="WSL.html" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg>WSL</a>
-<a href="Containers.html" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Containers</a>
-<a href="Compose.html" aria-current="page" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; background: #DCE6F7; color: #0B4FB8; font-size: 14px; font-weight: 600"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Compose</a>
-<a href="Volumes.html" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Volumes</a>
-<a href="Backups.html" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>Backups</a>
-<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7l5 5-5 5M12 17h7"/></svg>Terminal</a>
-<div style="flex-grow: 1; min-height: 24px"></div>
-<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h6"/></svg>Tasks<span style="margin-left: auto; background: #0B5CD5; color: #FFFFFF; font-size: 12px; font-weight: 600; border-radius: 10px; padding: 1px 8px">1</span></a>
-<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Settings</a>
 </nav>
-<main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
-<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px">
-<div style="flex-grow: 1; display: flex; flex-direction: column; gap: 6px">
-<a href="#" style="font-size: 13px; text-decoration: none">Compose projects</a>
-<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
-<h1 style="margin: 0; font-size: 26px; font-weight: 600">blog</h1>
-<span style="font-size: 12px; font-weight: 600; color: #1F7A3D; background: #E5F4EA; border-radius: 10px; padding: 2px 10px">3 of 3 running</span>
-<span style="font-size: 12px; font-weight: 600; color: #3D4555; background: #EDEFF3; border-radius: 10px; padding: 2px 10px">Backend: built-in</span>
+
+<main style="flex: 999 1 560px; min-width: 0; margin-top: 8px; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 8px; box-shadow: 0 1px 3px rgba(16,24,40,.06); display: flex; flex-direction: column">
+<header style="display: flex; align-items: center; gap: 10px; padding: 0 0 0 28px; min-height: 64px; flex-wrap: wrap">
+<div style="flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; padding: 10px 0">
+<nav aria-label="Breadcrumb" style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #5B6170"><a href="#" style="text-decoration: none; color: #5B6170">Compose</a><span aria-hidden="true">›</span><span>2 projects</span></nav>
+<h1 style="margin: 0; font-size: 22px; font-weight: 650">gitea</h1>
 </div>
-<p style="margin: 0; font-size: 13px; color: #596070">D:\projects\blog\compose.yaml · .env</p>
+<div style="display: flex; align-self: flex-start; margin-left: 8px; border-left: 1px solid #EDEFF3"><button type="button" class="wb" aria-label="Minimize">—</button><button type="button" class="wb" aria-label="Maximize">▢</button><button type="button" class="wb" aria-label="Close">✕</button></div>
+</header>
+
+<div style="padding: 0 28px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center">
+<span style="width: 52px; height: 52px; border-radius: 12px; background: #ECE8F7; color: #5B3FA8; display: inline-flex; align-items: center; justify-content: center; flex: none"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span>
+<div style="flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #1E7B3E; background: #E6F4EA; border-radius: 99px; padding: 2px 9px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #1E7B3E"></span>Up · 2 of 2 services</span><span style="font-size: 12px; font-weight: 600; color: #4A505E; background: #EEF0F3; border-radius: 99px; padding: 2px 9px">Built-in backend</span></div>
+<span class="mono" style="color: #4A505E">D:\Projects\gitea\compose.yaml</span>
 </div>
-<label style="display: flex; align-items: center; gap: 8px; font-size: 13px; margin-right: 6px"><input type="checkbox" checked style="width: 18px; height: 18px; accent-color: #0B5CD5">Start at sign-in</label>
-<button type="button" style="min-height: 36px; padding: 0 14px; border-radius: 6px; border: 1px solid #D5DAE2; background: #FFFFFF; color: #1B1B1F; font: inherit; font-size: 14px">Stop</button>
-<button type="button" style="min-height: 36px; padding: 0 14px; border-radius: 6px; border: 1px solid #F1B8B2; background: #FFFFFF; color: #B42318; font: inherit; font-size: 14px; font-weight: 600">Down…</button>
-<button type="button" style="min-height: 36px; padding: 0 16px; border-radius: 6px; border: 1px solid #0B5CD5; background: #0B5CD5; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600">Apply changes</button>
+<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+<span style="display: inline-flex; border: 1px solid #E3E6EB; border-radius: 6px; background: #F7F8FA; padding: 2px; gap: 2px">
+<button type="button" class="seg"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>Restart</button>
+<button type="button" class="seg"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>Stop</button>
+<button type="button" class="seg"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Back up…</button>
+<button type="button" class="seg" aria-label="More actions for gitea">⋯</button>
+</span>
+<button type="button" class="btn pri">Apply changes<span style="font-size: 11px; background: rgba(255,255,255,.25); border-radius: 99px; padding: 0 6px">1</span></button>
 </div>
-<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch; flex-grow: 1">
-<section aria-label="Services" style="flex: 2 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
-<h2 style="margin: 0; font-size: 15px; font-weight: 600">Services</h2>
-<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 6px">
-<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-weight: 600; font-size: 14px">db</span><span style="font-size: 12px; font-weight: 600; color: #1F7A3D">Healthy</span></div>
-<span style="font-size: 13px; color: #3D4555">postgres:18 · 1.2% CPU · 96 MB</span>
-<span style="font-size: 12px; color: #596070">Volume pgdata → /var/lib/postgresql · native volume</span>
 </div>
-<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 6px">
-<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-weight: 600; font-size: 14px">web</span><span style="font-size: 12px; font-weight: 600; color: #1F7A3D">Running</span></div>
-<span style="font-size: 13px; color: #3D4555">nginx:1.29-alpine · port 8080 → 80</span>
-<span style="font-size: 12px; color: #596070">Waits for db (healthy) · ./site → /usr/share/nginx/html · bind mount</span>
+
+<nav aria-label="gitea sections" style="display: flex; margin: 14px 28px 0; border-bottom: 1px solid #EDEFF3"><a class="tab on" href="#">Services</a><a class="tab" href="#">Data</a><a class="tab" href="#">compose.yaml<span style="font-size: 11px; font-weight: 700; color: #FFFFFF; background: #B42318; border-radius: 99px; padding: 0 6px">1</span></a><a class="tab" href="#">Logs</a></nav>
+
+<div style="flex: 1; display: flex; flex-wrap: wrap; gap: 20px; padding: 16px 28px 24px">
+<div style="flex: 999 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<div role="alert" style="display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 8px; background: #FDECEA; color: #7A1A12; font-size: 13px; flex-wrap: wrap">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>
+<span style="flex: 1; min-width: 240px"><b>Not applied:</b> <span class="mono">deploy.resources.reservations</span> on line 18 is not supported, and WSLPilot never drops a key.</span>
+<a href="#" style="font-weight: 600; text-decoration: none; color: #7A1A12">Show in editor</a>
 </div>
-<div style="background: #FFFFFF; border: 1px solid #F0D38A; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 6px">
-<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-weight: 600; font-size: 14px">worker</span><span style="font-size: 12px; font-weight: 600; color: #6B4A00">Changed · not applied</span></div>
-<span style="font-size: 13px; color: #3D4555">ghcr.io/acme/worker:1.4 → 1.5</span>
-<span style="font-size: 12px; color: #596070">Apply changes recreates only this service</span>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+<article class="svc">
+<div style="display: flex; align-items: center; gap: 10px"><span style="width: 30px; height: 30px; border-radius: 7px; background: #E6F1EA; color: #2F6B45; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/></svg></span><span style="flex: 1; display: flex; flex-direction: column"><b style="font-size: 14px">gitea</b><span class="mono" style="color: #4A505E">gitea/gitea:1.22</span></span><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #1E7B3E"><span style="width: 7px; height: 7px; border-radius: 50%; background: #1E7B3E"></span>Running</span></div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap"><a href="#" style="font-size: 12px; text-decoration: none; border: 1px solid #DADEE5; border-radius: 99px; padding: 2px 9px">localhost:3000 → 3000</a><span style="font-size: 12px; color: #4A505E; border: 1px solid #E3E6EB; border-radius: 99px; padding: 2px 9px">2222 → 22</span></div>
+<div style="display: flex; gap: 18px; font-size: 12px; color: #4A505E"><span>CPU <b style="color: #17181C">0.8%</b></span><span>Memory <b style="color: #17181C">212 MB</b></span><span>Restart <b style="color: #17181C">unless stopped</b></span></div>
+<div>
+<div class="mnt"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5B3FA8" stroke-width="2"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/></svg><a href="Volumes.html" style="text-decoration: none; font-weight: 600">gitea-data</a><span style="color: #5B6170">→</span><span class="mono">/data</span><span style="margin-left: auto; color: #5B6170">Volume</span></div>
+<div class="mnt"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8A5300" stroke-width="2" stroke-linejoin="round"><path d="M3 7h6l2 2h10v10H3z"/></svg><span style="font-weight: 600">.\config</span><span style="color: #5B6170">→</span><span class="mono">/etc/gitea</span><span style="margin-left: auto; color: #5B6170">Folder</span></div>
 </div>
-<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px">
-<button type="button" style="min-height: 34px; padding: 0 12px; border-radius: 6px; border: 1px solid #D5DAE2; background: #FFFFFF; color: #1B1B1F; font: inherit; font-size: 13px">Combined logs</button>
-<button type="button" style="min-height: 34px; padding: 0 12px; border-radius: 6px; border: 1px solid #D5DAE2; background: #FFFFFF; color: #1B1B1F; font: inherit; font-size: 13px">Back up project…</button>
+</article>
+<article class="svc">
+<div style="display: flex; align-items: center; gap: 10px"><span style="width: 30px; height: 30px; border-radius: 7px; background: #E6F1EA; color: #2F6B45; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/></svg></span><span style="flex: 1; display: flex; flex-direction: column"><b style="font-size: 14px">gitea-db</b><span class="mono" style="color: #4A505E">postgres:16</span></span><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #1E7B3E"><span style="width: 7px; height: 7px; border-radius: 50%; background: #1E7B3E"></span>Running</span></div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap"><span style="font-size: 12px; color: #4A505E; border: 1px solid #E3E6EB; border-radius: 99px; padding: 2px 9px">No published ports</span></div>
+<div style="display: flex; gap: 18px; font-size: 12px; color: #4A505E"><span>CPU <b style="color: #17181C">0.3%</b></span><span>Memory <b style="color: #17181C">96 MB</b></span><span>Restart <b style="color: #17181C">unless stopped</b></span></div>
+<div>
+<div class="mnt"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5B3FA8" stroke-width="2"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/></svg><a href="Volumes.html" style="text-decoration: none; font-weight: 600">gitea-db</a><span style="color: #5B6170">→</span><span class="mono">/var/lib/postgresql/data</span><span style="margin-left: auto; color: #5B6170">Volume</span></div>
 </div>
+</article>
+</div>
+</div>
+
+<aside style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 14px">
+<section style="border: 1px solid #E3E6EB; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column">
+<h2 style="margin: 0 0 8px; font-size: 12px; font-weight: 600; color: #5B6170; text-transform: uppercase; letter-spacing: 0.04em">Data</h2>
+<div class="kv" style="border-top: 0"><span>2 volumes</span><b>3.5 GB</b></div>
+<div class="kv"><span>1 folder</span><b>4 MB</b></div>
+<div class="kv"><span>Last backup</span><span>Today 02:00</span></div>
+<a href="Backups.html" style="margin-top: 8px; font-size: 13px; font-weight: 600; text-decoration: none">See backups of gitea</a>
 </section>
-<section aria-label="compose.yaml" style="flex: 3 1 420px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden">
-<div style="display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #EDEFF3"><span style="font-weight: 600; font-size: 14px; flex-grow: 1">compose.yaml</span><span style="font-size: 12px; color: #596070">Edited · saved with backup</span><button type="button" style="min-height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid #D5DAE2; background: #FFFFFF; color: #1B1B1F; font: inherit; font-size: 13px">Validate</button></div>
-<pre style="margin: 0; padding: 12px 0; flex-grow: 1; font-family: 'Cascadia Mono', 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; line-height: 1.75; color: #1B1B1F; overflow-x: auto"><span style="color: #9AA1AE; display: inline-block; width: 44px; text-align: right; padding-right: 14px">1</span><span style="color: #0B4FB8">services</span>:
-<span style="color: #9AA1AE; display: inline-block; width: 44px; text-align: right; padding-right: 14px">2</span>  <span style="color: #0B4FB8">db</span>:
-<span style="color: #9AA1AE; display: inline-block; width: 44px; text-align: right; padding-right: 14px">3</span>    <span style="color: #0B4FB8">image</span>: postgres:18
-<span style="color: #9AA1AE; display: inline-block; width: 44px; text-align: right; padding-right: 14px">4</span>    <span style="color: #0B4FB8">volumes</span>: [<span style="color: #8A4B00">"pgdata:/var/lib/postgresql"</span>]
-<span style="color: #9AA1AE; display: inline-block; width: 44px; text-align: right; padding-right: 14px">5</span>    <span style="color: #0B4FB8">healthcheck</span>: { <span style="color: #0B4FB8">test</span>: [<span style="color: #8A4B00">"CMD"</span>, <span style="color: #8A4B00">"pg_isready"</span>] }
-<span style="color: #9AA1AE; display: inline-block; width: 44px; text-align: right; padding-right: 14px">6</span>  <span style="color: #0B4FB8">web</span>:
-<span style="color: #9AA1AE; display: inline-block; width: 44px; text-align: right; padding-right: 14px">7</span>    <span style="color: #0B4FB8">image</span>: nginx:1.29-alpine
-<span style="color: #9AA1AE; display: inline-block; width: 44px; text-align: right; padding-right: 14px">8</span>    <span style="color: #0B4FB8">ports</span>: [<span style="color: #8A4B00">"8080:80"</span>]
-<span style="color: #9AA1AE; display: inline-block; width: 44px; text-align: right; padding-right: 14px">9</span>    <span style="color: #0B4FB8">depends_on</span>: { <span style="color: #0B4FB8">db</span>: { <span style="color: #0B4FB8">condition</span>: service_healthy } }
-<span style="color: #9AA1AE; display: inline-block; width: 44px; text-align: right; padding-right: 14px">10</span>  <span style="color: #0B4FB8">worker</span>:
-<span style="color: #9AA1AE; display: inline-block; width: 44px; text-align: right; padding-right: 14px">11</span>    <span style="color: #0B4FB8">image</span>: ghcr.io/acme/worker:1.5
-<span style="display: inline-block; width: 100%; background: #FDECEA"><span style="color: #B42318; display: inline-block; width: 44px; text-align: right; padding-right: 14px">12</span>    <span style="color: #0B4FB8">network_mode</span>: <span style="text-decoration: underline wavy #D92D20">"service:web"</span></span>
-<span style="color: #9AA1AE; display: inline-block; width: 44px; text-align: right; padding-right: 14px">13</span><span style="color: #0B4FB8">volumes</span>:
-<span style="color: #9AA1AE; display: inline-block; width: 44px; text-align: right; padding-right: 14px">14</span>  <span style="color: #0B4FB8">pgdata</span>: {}</pre>
-<div role="status" style="border-top: 1px solid #EDEFF3; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; background: #FFFBFA">
-<div style="display: flex; gap: 10px; font-size: 13px"><span style="color: #B42318; font-weight: 600; min-width: 56px">Error</span><span>Line 12: network_mode "service:…" is not supported by the built-in backend. Apply is blocked until it is removed.</span></div>
-<div style="display: flex; gap: 10px; font-size: 13px"><span style="color: #596070; font-weight: 600; min-width: 56px">Info</span><span>Native WSLc Compose not detected. Built-in stays this project's backend until you migrate it.</span></div>
-</div>
+<section style="border: 1px solid #E3E6EB; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0 0 2px; font-size: 12px; font-weight: 600; color: #5B6170; text-transform: uppercase; letter-spacing: 0.04em">Backend</h2>
+<span style="font-size: 14px; font-weight: 600">Built-in</span>
+<span style="font-size: 12px; color: #4A505E; line-height: 1.5">Chosen when the project was added. It changes only if you migrate it; native WSL Compose is not available yet.</span>
 </section>
+</aside>
 </div>
 </main>
 </div>

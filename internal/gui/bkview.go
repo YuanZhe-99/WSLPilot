@@ -3,9 +3,10 @@ package gui
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"strings"
+	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/YuanZhe-99/WSLPilot/internal/backup"
@@ -14,612 +15,974 @@ import (
 	L "github.com/YuanZhe-99/WSLPilot/locales"
 )
 
-// backupsView draws the Backups page: restore first, or the plans.
-func (a *App) backupsView(c *ui.Context) {
+// The restore view's columns: sources, versions, restore.
+const (
+	sourcesWidth float32 = 248
+	runBarW      float32 = 8
+	runBarH      float32 = 18
+)
+
+// backupsView is the Backups page: Restore, or Plans.
+func (a *App) backupsView() {
 	p := &a.bk
-	if !p.loaded && !p.loading {
-		a.loadCatalog()
-	}
+	a.ensureCatalog()
 	a.ensurePlans()
-	a.head(c, paneHead{icon: iconHistory, title: L.NavBackups(), actions: func() {
-		ui.Segmented(c.Key("view"), &p.view, L.BkRestore(), L.BkPlans()).Label(L.NavBackups())
-		if p.view == 1 {
-			if ui.PrimaryButton(c.Key("new-plan"), L.BkNewPlan()).Clicked() {
-				a.editPlan(nil)
+	if !a.settings.agentChecked {
+		a.checkAgent()
+	}
+	a.head(paneHead{title: L.NavBackups(), sub: func() string {
+		a.rev.Get()
+		if p.view.Get() == 1 {
+			return a.plansLine()
+		}
+		return L.BkSubtitle()
+	}, actions: func() {
+		segChoice(p.view, L.NavBackups(), L.BkRestore(), L.BkPlans())
+		ui.DynamicOn(p.view.Get, func(view int) {
+			if view == 1 {
+				button(iconPlus, L.BkNewPlanDots(), true, func() { a.editPlan(nil) })
+				return
 			}
+			iconButton(iconRefresh, L.Refresh(), func() { p.loaded = false; a.loadCatalog() })
+			button(iconFolder, L.BkOpenBackup(), false, func() { a.pickBackup(false) })
+			ui.PrimaryButton(L.BkBackUpNow()).Menu(a.backUpNowMenu)
+		})
+	}})
+	ui.DynamicOn(p.view.Get, func(view int) {
+		if view == 1 {
+			a.plansView()
 			return
 		}
-		iconButtonAction(c, "refresh", iconRefresh, L.Refresh(), func() { p.loaded = false; a.loadCatalog() })
-		if ui.PrimaryButton(c.Key("open"), L.BkOpenBackup()).Clicked() {
-			a.pickBackup(false)
-		}
-	}})
-	if p.view == 1 {
-		a.plansView(c)
-	} else {
-		a.restoreView(c)
-	}
-	a.backupDialogs(c)
-}
-
-// pickBackup asks for a backup file or folder and adds its location.
-func (a *App) pickBackup(folder bool) {
-	go func() {
-		var ps []string
-		if folder {
-			ps = a.host.PickFiles(L.BkOpenFolder(), true)
-		} else {
-			ps = a.host.PickFiles(L.BkOpenFile(), false, "tar", "gz", "tgz", "zst", "xz", "vhdx")
-		}
-		if len(ps) > 0 {
-			a.update(func() { a.addLocation(ps[0]) })
-		}
-	}()
-}
-
-// restoreView: on the left, open a backup made anywhere, what can be
-// restored and the locations; on the right, the versions of the chosen
-// one and how to restore it.
-func (a *App) restoreView(c *ui.Context) {
-	p := &a.bk
-	t := c.Theme()
-	ui.Row(c.Key("restore")).Grow(1).FillWidth().MinHeight(0).Padding(4, panePadX, panePadX, panePadX).Gap(18).AlignItems(ui.Stretch).Children(func() {
-		ui.Scroll(c.Key("bk-left")).Width(400).Shrink(0).Gap(14).Children(func() {
-			ui.Column(c.Key("drop")).FillWidth().Gap(8).Padding(16).Radius(cardRadius).Border(1, t.Border.Alpha(0.9)).Background(t.Surface).Children(func() {
-				ui.Text(c, L.BkDropTitle()).Bold()
-				small(c, L.BkDropHelp())
-				ui.Row(c).Gap(8).Children(func() {
-					if ui.Button(c.Key("pick-file"), L.BkChooseFile()).Clicked() {
-						a.pickBackup(false)
-					}
-					if ui.Button(c.Key("pick-folder"), L.BkChooseFolder()).Clicked() {
-						a.pickBackup(true)
-					}
-				})
-			})
-			for i, e := range p.scanErrs {
-				callout(c, "se"+itoa(i), toneWarn, iconAlert, e, nil)
-			}
-			card(c, "", func() {
-				small(c, L.BkWhat()).Bold()
-				if p.loaded && len(p.groups) == 0 {
-					small(c, L.BkNone())
-				}
-				for i, g := range p.groups {
-					a.groupRow(c, i, g)
-				}
-			})
-			card(c, "", func() {
-				ui.Row(c).FillWidth().Children(func() {
-					small(c, L.BkLocations()).Bold().Grow(1)
-					b := ui.ButtonBase(c.Key("loc-add")).Label(L.BkAdd())
-					b.Children(func() { ui.Text(c, L.BkAdd()).FontSize(13).FontWeight(600).TextColor(t.Accent) })
-					if b.Clicked() {
-						a.pickBackup(true)
-					}
-				})
-				for _, l := range p.locations {
-					a.locationRow(c, l)
-				}
-			})
-		})
-		ui.Scroll(c.Key("bk-right")).Grow(1).MinWidth(0).Gap(14).Children(func() {
-			if p.gsel >= 0 && p.gsel < len(p.groups) {
-				a.versions(c, p.groups[p.gsel])
-			} else {
-				card(c, "", func() { emptyState(c, iconHistory, L.BkPick(), L.BkRestoreHelp(), nil) })
-			}
-		})
+		a.restoreView()
 	})
+	a.backupDialogs()
 }
 
-// groupRow is one restorable source in the list.
-func (a *App) groupRow(c *ui.Context, i int, g backup.Group) {
+// backUpNowMenu lists what can be backed up now.
+func (a *App) backUpNowMenu(m *ui.Menu) {
+	for _, d := range a.wsl.distros {
+		m.Item(L.BkDistro(d.Name)).OnClick(func() { a.backupDistroNow(d.Name) })
+	}
+	if len(a.cmp.projects) > 0 {
+		m.Separator()
+	}
+	for _, pr := range a.cmp.projects {
+		m.Item(L.BkProject(pr.Name)).OnClick(func() { a.backupProjectNow(pr.Name, false) })
+	}
+	if len(a.vol.list) > 0 {
+		m.Separator()
+	}
+	for _, v := range a.vol.list {
+		m.Item(L.BkVolume(v.Name)).OnClick(func() { a.backupVolumeNow(v.Name) })
+	}
+}
+
+// plansLine sums the plans up: how many, and the next run.
+func (a *App) plansLine() string {
 	p := &a.bk
-	t := c.Theme()
-	b := ui.ButtonBase(c.Key("grp-"+itoa(i))).FillWidth().Radius(8).Padding(8, 10).Label(groupTitle(g))
+	var next time.Time
+	for _, pl := range p.plans {
+		if st := p.states[pl.ID]; pl.Enabled && !st.NextRun.IsZero() && (next.IsZero() || st.NextRun.Before(next)) {
+			next = st.NextRun
+		}
+	}
+	if next.IsZero() {
+		return L.BkPlansN(len(p.plans))
+	}
+	return L.BkPlansNext(len(p.plans), whenText(next))
+}
+
+// whenText is a time as a person says it: "Today 02:00", "Thu 02:00",
+// "28 Nov 14:05".
+func whenText(t time.Time) string {
+	t = t.Local()
+	now := time.Now()
+	y1, m1, d1 := t.Date()
+	y2, m2, d2 := now.Date()
+	clock := t.Format("15:04")
 	switch {
-	case p.gsel == i:
-		b.Background(t.Accent.Alpha(0.1))
-	case b.Hovered():
-		b.Background(t.SurfaceHover)
+	case y1 == y2 && m1 == m2 && d1 == d2:
+		return L.AgoToday(clock)
+	case y1 == y2 && m1 == m2 && d1 == d2-1:
+		return L.AgoYesterday(clock)
+	case y1 == y2 && m1 == m2 && d1 == d2+1:
+		return L.TomorrowAt(clock)
+	case now.Sub(t) < 6*24*time.Hour && now.After(t):
+		return weekdayName(t.Weekday()) + " " + clock
 	}
-	b.Children(func() {
-		ui.Column(c).FillWidth().Gap(2).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, groupTitle(g)).FontWeight(600).SingleLine()
-				it := g.Items[0]
-				switch {
-				case it.Note == backup.NoteEncrypted:
-					pill(c, L.BkLocked(), toneWarn)
-				case it.Kind == backup.KindPlainTar:
-					pill(c, L.BkKindTar(), toneNeutral)
-				case it.Source.Host != "" && !strings.EqualFold(it.Source.Host, a.k.Backup.Host):
-					pill(c, L.BkFromOtherPC(), toneNeutral)
-				}
+	return t.Format("2006-01-02 15:04")
+}
+
+// bucket is where a version goes on the timeline: 0 today, 1 this
+// week, 2 earlier.
+func bucket(t time.Time) int {
+	t = t.Local()
+	now := time.Now()
+	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+	switch {
+	case !t.Before(day):
+		return 0
+	case t.After(day.AddDate(0, 0, -6)):
+		return 1
+	}
+	return 2
+}
+
+// sourceKindOrder lists the source sections of the restore view.
+func (a *App) sourceSection(g backup.Group) int {
+	if len(g.Items) > 0 && a.otherComputer(g.Items[0]) {
+		return 3
+	}
+	switch g.Source.Kind {
+	case backup.SourceCompose:
+		return 0
+	case backup.SourceDistro:
+		if g.Source.Name != "" {
+			return 1
+		}
+	case backup.SourceVolume:
+		return 2
+	}
+	return 4
+}
+
+// restoreView is the three columns: what can be restored and where it
+// lies; the chosen source's versions; how to restore the chosen version.
+func (a *App) restoreView() {
+	p := &a.bk
+	body(false, func() {
+		ui.Dynamic(func() {
+			a.rev.Get()
+			for _, e := range p.scanErrs {
+				callout(toneWarn, iconAlert, e, nil)
+			}
+			if p.loaded && len(p.groups) == 0 {
+				emptyState(iconHistory, L.BkNone(), L.BkRestoreHelp(), func() {
+					button(iconFolder, L.BkOpenBackup(), false, func() { a.pickBackup(false) })
+				})
+				return
+			}
+			if !p.loaded {
+				spinnerLine(L.Loading())
+				return
+			}
+			ui.Row().Style(fill, growY, s.MinHeight(0), s.Gap(sp4), s.Align(s.Stretch)).Children(func() {
+				ui.ScrollView().Style(s.Width(sourcesWidth), s.NoShrink(true), s.Gap(sp4)).Children(a.sourceList)
+				ui.ScrollView().Style(grow, s.Gap(sp3)).Children(func() {
+					ui.Dynamic(func() {
+						if g, ok := p.group(p.gsel.Get()); ok {
+							a.versionTimeline(g, p.vsel.Get())
+						}
+					})
+				})
+				ui.ScrollView().Style(s.Width(asideWidth), s.NoShrink(true), s.Gap(sp3)).Children(func() {
+					ui.Dynamic(func() {
+						g, ok := p.group(p.gsel.Get())
+						if !ok {
+							return
+						}
+						if it, ok := p.item(g, p.vsel.Get()); ok {
+							a.restoreAside(it)
+						}
+					})
+				})
 			})
-			small(c, L.BkGroupLine(len(g.Items), g.Items[0].Time.Local().Format("2006-01-02 15:04"))).SingleLine()
 		})
 	})
-	if b.Clicked() {
-		p.gsel, p.vsel = i, 0
+}
+
+// sourceList is the sources by section, then the locations.
+func (a *App) sourceList() {
+	p := &a.bk
+	titles := []string{L.BkSecProjects(), L.BkSecDistros(), L.BkSecVolumes(), L.BkSecOtherPC(), L.BkSecOutside()}
+	for sec, title := range titles {
+		var gs []backup.Group
+		for _, g := range p.groups {
+			if a.sourceSection(g) == sec {
+				gs = append(gs, g)
+			}
+		}
+		if len(gs) == 0 {
+			continue
+		}
+		ui.Column().Style(fill, s.Gap(2)).Children(func() {
+			ui.Text(strings.ToUpper(title)).Style(eyebrow, s.Padding(0, 10, 4, 10))
+			for _, g := range gs {
+				a.sourceRow(g)
+			}
+		})
 	}
+	ui.Column().Style(fill, s.Gap(2)).Children(func() {
+		ui.Row().Style(rowGap, fill, s.Padding(0, 10, 4, 10)).Children(func() {
+			ui.Text(strings.ToUpper(L.BkLocations())).Style(eyebrow, grow)
+			link(L.BkAdd(), func() { a.pickBackup(true) })
+		})
+		for _, l := range p.locations {
+			a.locationRow(l)
+		}
+	})
+}
+
+// sourceRow is a restorable source: its tile, name and version count.
+func (a *App) sourceRow(g backup.Group) {
+	p := &a.bk
+	key := groupKey(g)
+	title := groupTitle(g)
+	ui.ButtonBase().Label(title).OnClick(func() {
+		p.gsel.Set(key)
+		p.vsel.Set("")
+		p.restoreAs.Set("")
+	}).Style(listRow, selectedLook(func() bool { return p.gsel.Get() == key })).Children(func() {
+		switch g.Source.Kind {
+		case backup.SourceCompose:
+			tile(tilePurple, 24, iconLayers, "")
+		case backup.SourceVolume:
+			tile(tileNeutral, 24, iconDatabase, "")
+		case backup.SourceDistro:
+			tile(distroTile("", g.Source.Name), 24, nil, g.Source.Name)
+		default:
+			tile(tileNeutral, 24, iconArchive, "")
+		}
+		ui.Text(title).Style(grow, oneLine, s.FontSize(sizeSmall), s.FontWeight(s.Medium))
+		if it := g.Items[0]; it.Note == backup.NoteEncrypted {
+			ui.Icon(iconLock).Style(sq(13), s.TextColor(colWarnInk))
+		}
+		small(itoa(len(g.Items)))
+	})
 }
 
 // locationRow is one backup location.
-func (a *App) locationRow(c *ui.Context, l backup.Location) {
-	ui.Row(c.Key("loc-" + l.Path)).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-		label := l.Path
-		if l.Label != "" {
-			label = l.Label
-		}
-		ui.Text(c, label).FontSize(13).SingleLine().Grow(1).Tooltip(l.Path)
+func (a *App) locationRow(l backup.Location) {
+	label := l.Path
+	if l.Label != "" {
+		label = l.Label
+	}
+	ui.Row().Style(rowGap, fill, s.Padding(6, 10)).Children(func() {
+		ui.Icon(iconHardDrive).Style(sq(15), s.TextColor(colMuted))
+		ui.Text(label).Style(grow, oneLine, s.FontSize(sizeSmall)).Tooltip(l.Path)
 		if l.ReadOnly {
-			small(c, L.BkReadOnly())
+			pill(L.BkReadOnly(), toneNeutral)
 		}
 		if l.Label == "" {
 			path := l.Path
-			ui.Button(c.Key("loc-menu-"+path), "…").Label(L.More()).Menu(func(m *ui.Menu) {
-				if l.ReadOnly && m.Item(L.BkTakeOver()).Chosen() {
-					a.setLocation(path, false, false)
+			moreButton(func(m *ui.Menu) {
+				if l.ReadOnly {
+					m.Item(L.BkTakeOver()).OnClick(func() { a.setLocation(path, false, false) })
 				}
-				if m.Item(L.BkForget()).Chosen() {
-					a.setLocation(path, false, true)
-				}
+				m.Item(L.BkForget()).OnClick(func() { a.setLocation(path, false, true) })
 			})
 		}
 	})
 }
 
-// versions is the chosen source's versions and the chosen version's
-// restore card.
-func (a *App) versions(c *ui.Context, g backup.Group) {
+// versionTimeline is the chosen source's versions under Today, This
+// week and Earlier.
+// Inputs: vsel is the chosen version key.
+func (a *App) versionTimeline(g backup.Group, vsel string) {
 	p := &a.bk
-	t := c.Theme()
-	card(c, L.BkVersionsOf(groupTitle(g)), func() {
-		cols := []ui.TableColumn{{Title: L.BkWhen(), Width: 150}, {Title: L.BkKind(), Width: 120}, {Title: L.BkWhere()}, {Title: L.ColDisk(), Width: 90, Align: ui.End}, {Title: L.BkFrom()}, {Title: L.BkCheck(), Width: 80}}
-		ui.Table(c, &p.vl, cols, len(g.Items), func(row, col int) {
-			it := g.Items[row]
-			// The whole cell takes the right-click menu.
-			cell := ui.Row(c.Key("cell")).FillWidth().FillHeight().AlignItems(ui.Center).ContextMenu(a.versionMenu(row, it))
-			if col == 3 {
-				cell.Justify(ui.End)
-			}
-			cell.Children(func() {
-				switch col {
-				case 0:
-					ui.Text(c, it.Time.Local().Format("2006-01-02 15:04")).FontWeight(600)
-				case 1:
-					if it.Kind == backup.KindRepo && it.Full {
-						ui.Text(c, L.BkKindFull()).Tooltip(L.BkKindFullHelp())
-					} else {
-						ui.Text(c, kindLabel(it.Kind))
-					}
-				case 2:
-					ui.Text(c, filepath.Base(filepath.Dir(it.Path))+`\`+filepath.Base(it.Path)).SingleLine()
-				case 3:
-					if it.Size > 0 {
-						ui.Text(c, jobs.FormatBytes(it.Size))
-					}
-				case 4:
-					from := a.planName(it.Plan)
-					if it.Plan == "" {
-						from = L.BkManual()
-					}
-					if !it.Consistent {
-						from += " · " + L.BkInconsistent()
-					}
-					ui.Text(c, from).SingleLine()
-				case 5:
-					switch v := p.verified[itemKey(it)]; v {
-					case "":
-					case "ok":
-						ui.Text(c, L.BkCheckOK()).TextColor(toneColor(t, selTone(toneGood, row == p.vsel)))
-					default:
-						ui.Text(c, L.BkCheckBad()).TextColor(toneColor(t, selTone(toneBad, row == p.vsel)))
-					}
-				}
-			})
-		}).FillWidth().Height(min(float32(len(g.Items)+1)*tableRowH+8, 300))
-	})
-	if p.vsel < 0 || p.vsel >= len(g.Items) {
-		return
+	var stored int64
+	plans := map[string]bool{}
+	var planNames []string
+	for _, it := range g.Items {
+		stored += it.Size
+		if it.Plan != "" && !plans[it.Plan] {
+			plans[it.Plan] = true
+			planNames = append(planNames, a.planName(it.Plan))
+		}
 	}
-	it := g.Items[p.vsel]
-	card(c, L.BkRestoreFrom(groupTitle(g), it.Time.Local().Format("2006-01-02 15:04")), func() {
-		step := func(n int, title, about string, k tone) {
-			ui.Row(c.Key("step-" + itoa(n))).FillWidth().Gap(12).AlignItems(ui.Start).Children(func() {
-				ui.Box(c).Size(24, 24).Radius(12).Center().Background(toneColor(t, k).Alpha(0.14)).Children(func() {
-					ui.Text(c, itoa(n)).FontSize(sizeSmall).Bold().TextColor(toneColor(t, k))
-				})
-				ui.Column(c).Grow(1).Gap(2).Children(func() {
-					ui.Text(c, title).FontWeight(600)
-					if about != "" {
-						small(c, about)
-					}
-				})
-			})
-		}
-		if it.Note == backup.NoteEncrypted {
-			step(1, L.BkLocked(), L.BkNoteEncrypted(), toneWarn)
-			if ui.PrimaryButton(c.Key("unlock"), L.BkUnlock()).Clicked() {
-				p.rin, p.dlg = restoreInput{mode: "unlock", dir: it.Path}, "restore"
+	line := []string{L.BkVersionsN(len(g.Items))}
+	if stored > 0 {
+		line = append(line, L.BkStored(jobs.FormatBytes(stored)))
+	}
+	line = append(line, planNames...)
+	ui.Column().Style(s.Gap(2), s.Padding(0, 0, sp2, 0)).Children(func() {
+		ui.Text(groupTitle(g)).Style(objTitle, oneLine)
+		small(strings.Join(line, " · "))
+	})
+	chosen, _ := p.item(g, vsel)
+	for b, title := range []string{L.BkToday(), L.BkThisWeek(), L.BkEarlier()} {
+		var its []backup.Item
+		for _, it := range g.Items {
+			if bucket(it.Time) == b {
+				its = append(its, it)
 			}
-			return
 		}
-		switch v := p.verified[itemKey(it)]; v {
-		case "ok":
-			step(1, L.BkStepChecked(), it.Path, toneGood)
-		case "":
-			step(1, L.BkStepCheck(), L.BkStepCheckAbout(), toneAccent)
-		default:
-			step(1, L.BkCheckBad(), v, toneBad)
+		if len(its) == 0 {
+			continue
+		}
+		ui.Text(strings.ToUpper(title)).Style(eyebrow, s.Padding(sp2, 0, 0, 0))
+		ui.Column().Style(tableBox).Children(func() {
+			for _, it := range its {
+				a.versionRow(it, itemKey(it) == itemKey(chosen))
+			}
+		})
+	}
+	small(L.BkTimelineHint())
+}
+
+// versionRow is a version on the timeline; right-click checks or
+// deletes it.
+func (a *App) versionRow(it backup.Item, on bool) {
+	p := &a.bk
+	key := itemKey(it)
+	ui.ButtonBase().Label(whenText(it.Time)).OnClick(func() {
+		p.vsel.Set(key)
+		p.restoreAs.Set("")
+	}).ContextMenu(func(m *ui.Menu) {
+		m.Item(L.BkVerify()).OnClick(func() { p.vsel.Set(key); a.verifyItem(it) })
+		m.Item(L.BkRestoreDots()).OnClick(func() { p.vsel.Set(key) })
+		m.Separator()
+		m.Item(L.Delete() + "…").Danger().Disabled(!a.canDelete(it)).OnClick(func() { a.deleteVersion(it) })
+	}).Style(tableRow, s.When(on, s.Background(colAccentTint), s.Hover(s.Background(colAccentTint)))).Children(func() {
+		ui.Text(whenText(it.Time)).Style(textBold, s.Width(130), s.NoShrink(true), oneLine)
+		ui.Row().Style(rowGap, grow).Children(func() {
+			small(versionKind(it))
+			if !it.Consistent && it.Source.Kind != "" {
+				pill(L.BkInconsistent(), toneWarn)
+			}
+			if it.Note == backup.NoteEncrypted {
+				pill(L.BkLocked(), toneWarn)
+			}
+		})
+		small(versionSize(it)).Style(s.Width(90), s.TextAlign(s.End))
+		cell(90, func() {
+			switch v := p.verified[itemKey(it)]; v {
+			case "":
+				small("—")
+			case "ok":
+				stateLine(L.BkCheckOK(), toneGood)
+			default:
+				stateLine(L.BkCheckBad(), toneBad).Tooltip(v)
+			}
+		})
+	})
+}
+
+// restoreWay is one way to restore a version: its title, a line on what
+// it does, and whether it replaces something.
+type restoreWay struct {
+	id, title, about string
+	danger           bool
+	open             func()
+}
+
+// restoreWays lists how a version can be restored.
+func (a *App) restoreWays(it backup.Item) []restoreWay {
+	var ws []restoreWay
+	name := it.Source.Name
+	switch it.Source.Kind {
+	case backup.SourceCompose:
+		m, done := a.projectManifest(it)
+		if !done {
+			return nil
+		}
+		ws = append(ws, restoreWay{"project", L.BkWayProject(), L.BkWayProjectAbout(name), true, func() { a.openRestore(it, "project", "", "") }})
+		if m != nil && len(m.Volumes) > 0 {
+			ws = append(ws, restoreWay{"one-volume", L.BkWayOneVolume(), L.BkWayOneVolumeAbout(), false, func() {
+				a.openRestore(it, "project", "", m.Volumes[0].Name)
+			}})
+		}
+	case backup.SourceVolume:
+		ws = append(ws, restoreWay{"volume", L.BkWayNewVolume(), L.BkWayNewVolumeAbout(), false, func() { a.openRestore(it, "volume", "", "") }})
+		if name != "" {
+			ws = append(ws, restoreWay{"over-volume", L.BkRestoreOver(name), L.BkWayOverAbout(), true, func() { a.openRestore(it, "over-volume", name, "") }})
+		}
+	default:
+		ws = append(ws, restoreWay{"distro", L.BkRestoreNewDistro(), L.BkWayNewDistroAbout(), false, func() { a.openRestore(it, "distro", "", "") }})
+		if it.Kind != backup.KindVHDX {
+			ws = append(ws, restoreWay{"files", L.BkRestoreFiles(), L.BkRestoreFilesHelp(), false, func() { a.openRestore(it, "files", "", "") }})
+		}
+		if it.Source.Kind == backup.SourceDistro && name != "" {
+			ws = append(ws, restoreWay{"over-distro", L.BkRestoreOver(name), L.BkWayOverAbout(), true, func() { a.openRestore(it, "over-distro", name, "") }})
+		} else if it.Kind != backup.KindVHDX && it.Source.Kind == backup.SourceUnknown {
+			ws = append(ws, restoreWay{"volume", L.BkWayNewVolume(), L.BkWayNewVolumeAbout(), false, func() { a.openRestore(it, "volume", "", "") }})
+		}
+	}
+	return ws
+}
+
+// restoreAside is the chosen version: what it holds, the ways to restore
+// it, and Restore….
+func (a *App) restoreAside(it backup.Item) {
+	p := &a.bk
+	card(L.BkRestoreAt(whenText(it.Time)), nil, func() {
+		if it.Note == backup.NoteEncrypted {
+			callout(toneWarn, iconLock, L.BkNoteEncrypted(), nil)
+			button(iconLock, L.BkUnlock(), true, func() { a.openRestore(it, "unlock", "", "") })
+			return
 		}
 		if it.Note != "" {
-			callout(c, "note", toneWarn, iconInfo, noteText(it.Note), nil)
+			callout(toneWarn, iconInfo, noteText(it.Note), nil)
 		}
-		if it.Source.Kind == backup.SourceCompose {
-			a.projectContents(c, it)
-		}
-		step(2, L.BkStepRestoreAs(), "", toneAccent)
-		ui.Column(c).FillWidth().Gap(8).Padding(0, 0, 0, 36).Children(func() {
-			actions(c, func() {
-				switch it.Source.Kind {
-				case backup.SourceDistro, backup.SourceUnknown:
-					if ui.PrimaryButton(c.Key("as-distro"), L.BkRestoreNewDistro()).Clicked() {
-						p.rin, p.dlg = restoreInput{mode: "distro"}, "restore"
-					}
-					if it.Kind != backup.KindVHDX && ui.Button(c.Key("files"), L.BkRestoreFiles()).Clicked() {
-						p.rin, p.dlg = restoreInput{mode: "files", dir: "/"}, "restore"
-					}
-				}
-				if it.Kind != backup.KindVHDX && it.Source.Kind != backup.SourceCompose && it.Source.Kind != backup.SourceDistro {
-					if ui.PrimaryButton(c.Key("as-volume"), L.BkRestoreNewVolume()).Clicked() {
-						p.rin, p.dlg = restoreInput{mode: "volume"}, "restore"
-					}
-				}
-				if it.Source.Kind == backup.SourceCompose {
-					a.projectRestoreActions(c, it)
-				}
-				if it.Source.Name != "" && (it.Source.Kind == backup.SourceDistro || it.Source.Kind == backup.SourceVolume) {
-					mode := "over-distro"
-					if it.Source.Kind == backup.SourceVolume {
-						mode = "over-volume"
-					}
-					if dangerButton(c, L.BkRestoreOver(it.Source.Name)).Clicked() {
-						p.rin, p.dlg = restoreInput{mode: mode, name: it.Source.Name}, "restore"
-					}
-				}
-			})
-		})
-		ui.Box(c).Height(1).FillWidth().Background(t.Border)
-		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-			small(c, it.Path).Grow(1).SingleLine().Tooltip(it.Path)
-			if ui.Button(c.Key("verify"), L.BkVerify()).Clicked() {
-				a.verifyItem(it)
-			}
-			if a.canDelete(it) && dangerButton(c, L.Delete()).Clicked() {
-				a.deleteVersion(it)
-			}
-		})
-	})
-}
-
-// plansView is the plans table and the chosen plan's card.
-func (a *App) plansView(c *ui.Context) {
-	p := &a.bk
-	t := c.Theme()
-	body(c, func() {
-		if a.settings.agentChecked && !a.settings.agentInstalled {
-			callout(c, "agent", toneWarn, iconAlert, L.BkAgentMissing(), func() {
-				if ui.Button(c.Key("agent-install"), L.SetInstallAgent()).Clicked() {
-					a.installAgent()
-				}
-			})
-		}
-		if len(p.plans) == 0 {
-			emptyState(c, iconHistory, L.DashNoPlans(), L.BkPlansHelp(), func() {
-				if ui.PrimaryButton(c.Key("new-empty"), L.BkNewPlan()).Clicked() {
-					a.editPlan(nil)
-				}
-			})
+		a.versionContents(it)
+		ws := a.restoreWays(it)
+		if ws == nil {
+			spinnerLine(L.Loading())
 			return
 		}
-		hasDetail := p.psel >= 0 && p.psel < len(p.plans)
-		tableBox(c, "plans", !hasDetail, func() {
-			cols := []ui.TableColumn{{Title: L.BkPlan()}, {Title: L.BkKind(), Width: 140}, {Title: L.BkSchedule(), Width: 170}, {Title: L.BkLast(), Width: 200}, {Title: L.BkNext(), Width: 150}}
-			tb := ui.Table(c, &p.pl, cols, len(p.plans), func(row, col int) {
-				pl := p.plans[row]
-				st := p.states[pl.ID]
-				switch col {
-				case 0:
-					ui.Column(c).Gap(1).Children(func() {
-						name := pl.Name
-						if !pl.Enabled {
-							name += " (" + L.BkPaused() + ")"
-						}
-						ui.Text(c, name).FontWeight(600).SingleLine()
-						small(c, planTargets(pl)).SingleLine()
-					})
-				case 1:
-					ui.Text(c, kindLabel(pl.Destination.Kind))
-				case 2:
-					ui.Text(c, scheduleText(pl.Schedule)).SingleLine()
-				case 3:
-					switch {
-					case st.LastResult == "ok":
-						ui.Text(c, st.LastRun.Local().Format("01-02 15:04")).FontWeight(600).TextColor(toneColor(t, selTone(toneGood, row == p.psel)))
-					case st.LastResult != "":
-						ui.Text(c, L.JobStateFailed()+" · "+friendlyError(errors.New(st.LastResult))).FontWeight(600).TextColor(toneColor(t, selTone(toneBad, row == p.psel))).SingleLine()
-					default:
-						ui.Text(c, "—")
-					}
-				case 4:
-					if pl.Enabled && !st.NextRun.IsZero() {
-						ui.Text(c, st.NextRun.Local().Format("01-02 15:04"))
-					}
+		ui.Text(strings.ToUpper(L.BkStepRestoreAs())).Style(eyebrow, s.Padding(sp2, 0, 0, 0))
+		way := func() restoreWay {
+			for _, w := range ws {
+				if w.id == p.restoreAs.Get() {
+					return w
 				}
-			})
-			if hasDetail {
-				tb.Height(min(float32(len(p.plans)+1)*54+8, 300))
-			} else {
-				tb.Grow(1)
 			}
+			return ws[0]
+		}
+		for _, w := range ws {
+			ui.ButtonBase().Label(w.title).OnClick(func() { p.restoreAs.Set(w.id) }).Style(fill, s.Direction(s.Vertical), s.Align(s.Start), s.Gap(2), s.Padding(10, sp3), s.Radius(radiusCard),
+				s.BorderWidth(1), s.Gap(2), s.Dynamic(func() s.Attr {
+					if way().id == w.id {
+						return s.Of(s.BorderColor(colAccent), s.Background(colAccentTint))
+					}
+					return s.Of(s.BorderColor(colBorder), s.Hover(s.Background(colHover)))
+				})).Children(func() {
+				ui.Text(w.title).Style(textBold, s.FontSize(sizeSmall), s.When(w.danger, s.TextColor(colDanger)))
+				small(w.about)
+			})
+		}
+		ui.Row().Style(fill, s.Gap(sp2), s.Padding(sp2, 0, 0, 0)).Children(func() {
+			ui.Button(L.BkVerify()).OnClick(func() { a.verifyItem(it) })
+			ui.Spacer()
+			ui.PrimaryButton(L.BkRestoreDots()).OnClick(func() { way().open() })
 		})
-		if hasDetail {
-			a.planDetail(c, p.plans[p.psel])
+		small(it.Path).Style(oneLine).Tooltip(it.Path)
+	})
+}
+
+// versionContents lists what a version holds: a project's files,
+// folders and volumes, or the one source.
+func (a *App) versionContents(it backup.Item) {
+	ui.Column().Style(fill).Dividers(s.Rule{Width: 1, Color: colLine}).Children(func() {
+		line := func(icon *ui.SVG, name, size string) {
+			ui.Row().Style(rowGap, fill, s.Padding(6, 0)).Children(func() {
+				ui.Icon(icon).Style(sq(15), s.TextColor(colMuted))
+				ui.Text(name).Style(grow, oneLine, s.FontSize(sizeSmall)).Tooltip(name)
+				small(size)
+			})
+		}
+		if it.Source.Kind != backup.SourceCompose {
+			icon := iconWSL
+			if it.Source.Kind == backup.SourceVolume {
+				icon = iconDatabase
+			}
+			line(icon, groupTitle(backup.Group{Source: it.Source, Items: []backup.Item{it}}), versionSize(it))
+			return
+		}
+		m, done := a.projectManifest(it)
+		switch {
+		case !done:
+			spinnerLine(L.Loading())
+		case m == nil:
+			small(L.BkProjectV1())
+		default:
+			line(iconFile, strings.Join(m.Files, ", "), "")
+			for _, v := range m.Volumes {
+				line(iconDatabase, L.DataVolume()+" "+v.Name, "")
+			}
+			for _, f := range m.Folders {
+				name := f.Source
+				if f.Relative != "" {
+					name = "./" + f.Relative
+				}
+				line(iconFolder, L.DataFolder()+" "+name, "")
+			}
+		}
+		if m != nil && len(m.External) > 0 {
+			small(L.BkProjectExternal(strings.Join(m.External, ", ")))
 		}
 	})
 }
 
-// planTargets lists a plan's targets for people.
-func planTargets(pl scheduler.Plan) string {
-	var ts []string
-	for _, t := range pl.Targets {
-		ts = append(ts, groupTitle(backup.Group{Source: backup.Source{Kind: t.Kind, Name: t.Name}, Items: []backup.Item{{}}}))
-	}
-	return strings.Join(ts, ", ")
+// sourceBackups is a source's latest versions inside another page (a
+// distribution's Backups tab, a volume's detail), with Back up now.
+func (a *App) sourceBackups(kind, name string, onBackup func()) {
+	a.ensureCatalog()
+	ui.Dynamic(func() {
+		a.rev.Get()
+		g, ok := a.bk.group(kind + "\x00" + name)
+		ui.Row().Style(rowGap, fill).Children(func() {
+			n := 0
+			if ok {
+				n = len(g.Items)
+			}
+			small(L.BkVersionsN(n)).Style(grow)
+			if onBackup != nil {
+				button(iconArchive, L.WSLBackupNow(), false, onBackup)
+			}
+		})
+		if !ok {
+			if a.bk.loaded {
+				small(L.BkNever())
+			} else {
+				spinnerLine(L.Loading())
+			}
+			return
+		}
+		ui.Column().Style(fill).Dividers(s.Rule{Width: 1, Color: colLine}).Children(func() {
+			for i, it := range g.Items {
+				if i == 5 {
+					break
+				}
+				ui.Row().Style(rowGap, fill, s.Padding(sp2, 0), s.Gap(sp3)).Children(func() {
+					ui.Text(whenText(it.Time)).Style(textBold, s.FontSize(sizeSmall), s.Width(120), s.NoShrink(true))
+					small(a.planName(it.Plan)+" · "+strings.ToLower(versionKind(it))).Style(grow, oneLine)
+					small(versionSize(it))
+					link(L.BkRestoreDots(), func() {
+						a.showBackupsOf(kind, name)
+						a.bk.vsel.Set(itemKey(it))
+					})
+				})
+			}
+		})
+		if len(g.Items) > 5 {
+			link(L.BkSeeAll(len(g.Items)), func() { a.showBackupsOf(kind, name) })
+		}
+	})
 }
 
-// planDetail is the chosen plan as rows, with its actions and history.
-func (a *App) planDetail(c *ui.Context, pl scheduler.Plan) {
+// plansView is the agent banner, the plan cards and the chosen plan.
+func (a *App) plansView() {
 	p := &a.bk
-	ui.Scroll(c.Key("plan-detail")).Grow(1).MinHeight(0).FillWidth().Children(func() {
-		card(c, "", func() {
-			cardHead(c, pl.Name, func() {
-				if ui.PrimaryButton(c.Key("run"), L.BkRunNow()).Clicked() {
-					plan := pl
-					a.startJob(L.BkRunNow()+" "+plan.Name, func(ctx context.Context, j *jobs.Job) error {
-						r := a.k.Scheduler.Run(ctx, plan)
-						if r.Result != "ok" {
-							return errors.New(r.Result)
+	body(false, func() {
+		ui.Dynamic(func() {
+			a.rev.Get()
+			if a.settings.agentChecked && !a.settings.agentInstalled {
+				callout(toneWarn, iconAlert, L.BkAgentMissing(), func() {
+					ui.Button(L.SetInstallAgent()).OnClick(a.installAgent)
+				})
+			}
+			if len(p.plans) == 0 {
+				emptyState(iconHistory, L.DashNoPlans(), L.BkPlansHelp(), func() {
+					button(iconPlus, L.BkNewPlanDots(), true, func() { a.editPlan(nil) })
+				})
+				return
+			}
+			ui.Row().Style(fill, growY, s.MinHeight(0), s.Gap(sp5), s.Align(s.Stretch)).Children(func() {
+				ui.ScrollView().Style(s.Width(masterWidth+40), s.NoShrink(true), s.Gap(sp3)).Children(func() {
+					for _, pl := range p.plans {
+						a.planCard(pl)
+					}
+					ui.ButtonBase().Label(L.BkNewPlan()).OnClick(func() { a.editPlan(nil) }).Style(fill, s.Padding(sp3), s.Radius(radiusCard),
+						s.BorderWidth(1), s.BorderColor(colBorder), s.Justify(s.Center), s.Direction(s.Horizontal), s.Gap(6),
+						s.TextColor(colMuted2), s.Hover(s.Background(colHover))).Children(func() {
+						ui.Icon(iconPlus).Style(sq(14))
+						ui.Text(L.BkNewPlan()).Style(s.FontSize(sizeSmall))
+					})
+				})
+				ui.ScrollView().Style(grow, s.Gap(sp4)).Children(func() {
+					ui.DynamicOn(p.psel.Get, func(id string) {
+						if pl, ok := p.findPlan(id); ok {
+							a.planDetail(pl)
 						}
-						return nil
-					}, func() { p.plansLoaded, p.loaded = false, false; p.history = nil })
+					})
+				})
+			})
+		})
+	})
+}
+
+// runTone colors a run by its result.
+func runTone(r scheduler.Record) tone {
+	switch {
+	case r.Result == "ok":
+		return toneGood
+	case strings.Contains(r.Result, "skipped"):
+		return toneWarn
+	}
+	return toneBad
+}
+
+// planCard is a plan in the list: name and on/off, schedule, targets and
+// its last runs as bars.
+func (a *App) planCard(pl scheduler.Plan) {
+	p := &a.bk
+	ui.ButtonBase().Label(pl.Name).OnClick(func() { p.psel.Set(pl.ID) }).Style(cardLook, s.Gap(sp2), s.Dynamic(func() s.Attr {
+		if p.psel.Get() == pl.ID {
+			return s.Of(s.BorderColor(colAccent), s.Background(colAccentTint))
+		}
+		return s.Hover(s.BorderColor(colBorder), s.Background(colHover))
+	})).Children(func() {
+		ui.Row().Style(rowGap, fill).Children(func() {
+			ui.Text(pl.Name).Style(heading, grow, oneLine)
+			if pl.Enabled {
+				pill(L.BkOn(), toneGood)
+			} else {
+				pill(L.BkPaused(), toneNeutral)
+			}
+		})
+		small(scheduleText(pl.Schedule) + " · " + strings.ToLower(kindLabel(pl.Destination.Kind)))
+		ui.Row().Style(rowGap, s.Gap(6), s.Wrap(true)).Children(func() {
+			for _, t := range pl.Targets {
+				switch t.Kind {
+				case backup.SourceDistro:
+					tile(distroTile("", t.Name), 18, nil, t.Name)
+				case backup.SourceVolume:
+					ui.Icon(iconDatabase).Style(sq(14), s.TextColor(colMuted))
+				default:
+					ui.Icon(iconLayers).Style(sq(14), s.TextColor(colMuted))
 				}
-				if ui.Button(c.Key("edit"), L.Edit()).Clicked() {
-					a.editPlan(&pl)
+				small(t.Name)
+			}
+		})
+		hist := p.history[pl.ID]
+		if len(hist) > 0 {
+			ui.Row().Style(rowGap, s.Gap(sp2)).Children(func() {
+				ui.Row().Style(s.Gap(3), s.Align(s.End)).Children(func() {
+					for i := len(hist) - 1; i >= 0; i-- {
+						ui.Box().Style(s.Size(runBarW, s.Length(runBarH)), s.Radius(2), s.Background(toneDot(runTone(hist[i]))))
+					}
+				})
+				small(L.BkLastRuns(len(hist)))
+			})
+		}
+	})
+}
+
+// planDetail is the chosen plan: its commands, what it does in words,
+// and its recent runs.
+func (a *App) planDetail(pl scheduler.Plan) {
+	p := &a.bk
+	st := p.states[pl.ID]
+	next := L.BkNotScheduled()
+	if pl.Enabled && !st.NextRun.IsZero() {
+		next = L.BkNextRun(whenText(st.NextRun), untilText(st.NextRun))
+	}
+	hero(func() { tile(tileNeutral, tileLarge, iconHistory, "") }, pl.Name, nil, next, func() {
+		ui.Button(L.Edit()).OnClick(func() { a.editPlan(&pl) })
+		moreButton(func(m *ui.Menu) {
+			if pl.Enabled {
+				m.Item(L.BkPause()).OnClick(func() { a.setPlanEnabled(pl, false) })
+			} else {
+				m.Item(L.BkResume()).OnClick(func() { a.setPlanEnabled(pl, true) })
+			}
+			m.Separator()
+			m.Item(L.Delete() + "…").Danger().OnClick(func() { a.deletePlan(pl) })
+		})
+		button(iconPlay, L.BkRunNow(), true, func() { a.runPlanNow(pl) })
+	})
+	card("", nil, func() {
+		var targets []string
+		for _, t := range pl.Targets {
+			targets = append(targets, targetTitle(t))
+		}
+		kvText(L.BkWhen(), scheduleText(pl.Schedule))
+		kvText(L.BkWhat(), strings.Join(targets, ", "))
+		how := kindLabel(pl.Destination.Kind)
+		if pl.Live {
+			how += " · " + L.BkLive()
+		} else {
+			how += " · " + L.BkStopFirst()
+		}
+		kvText(L.BkHow(), how)
+		kv(L.BkWhere(), func() {
+			ui.Row().Style(rowGap).Children(func() {
+				ui.Text(pl.Destination.Path).Style(mono, s.FontSize(sizeSmall)).Selectable()
+				link(L.Open(), func() { a.host.OpenPath(pl.Destination.Path) })
+			})
+		})
+		r := pl.Retention
+		kvText(L.BkKeep(), L.BkRetentionText(r.KeepLast, r.KeepDaily, r.KeepWeekly, r.KeepMonthly))
+		small(L.BkRunsClosed())
+	})
+	card(L.BkRecentRuns(), nil, func() {
+		hist := p.history[pl.ID]
+		if len(hist) == 0 {
+			small(L.BkNoHistory())
+		}
+		ui.Column().Style(fill).Dividers(s.Rule{Width: 1, Color: colLine}).Children(func() {
+			for _, r := range hist {
+				ui.Row().Style(rowGap, fill, s.Padding(sp2, 0), s.Gap(sp3)).Children(func() {
+					dot(runTone(r))
+					ui.Text(whenText(r.Start)).Style(textBold, s.FontSize(sizeSmall), s.Width(110), s.NoShrink(true))
+					text := L.BkHistoryOK(len(r.Items), len(r.Expired))
+					if r.Result != "ok" {
+						text = friendlyError(errors.New(r.Result))
+					}
+					ui.Text(text).Style(grow, s.FontSize(sizeSmall), oneLine).Tooltip(text)
+					if !r.End.IsZero() {
+						small(durationText(r.End.Sub(r.Start)))
+					}
+				})
+			}
+		})
+	})
+}
+
+// untilText is how long until t, roughly: "in 11 h", "in 25 min".
+func untilText(t time.Time) string {
+	d := time.Until(t)
+	switch {
+	case d < time.Minute:
+		return L.InMinutes(1)
+	case d < time.Hour:
+		return L.InMinutes(int(d.Minutes()))
+	case d < 48*time.Hour:
+		return L.InHours(int(d.Hours()))
+	}
+	return L.InDays(int(d.Hours() / 24))
+}
+
+// durationText is a run's length: "48 s", "3 min".
+func durationText(d time.Duration) string {
+	if d < time.Minute {
+		return L.Seconds(int(d.Seconds()))
+	}
+	return L.Minutes(int(d.Minutes()))
+}
+
+// backupDialogs is the restore or plan dialog.
+func (a *App) backupDialogs() {
+	p := &a.bk
+	ui.Dialog(p.open, func(panel ui.Element) {
+		switch p.dlg {
+		case "restore":
+			a.restoreDialog(panel)
+		case "plan":
+			a.planDialog(panel)
+		}
+	})
+}
+
+// restoreDialog asks what the chosen way of restoring needs.
+func (a *App) restoreDialog(panel ui.Element) {
+	p := &a.bk
+	in := &p.rin
+	it := in.item
+	closeIt := func() { p.open.Set(false) }
+	run := func() { closeIt(); a.restoreItem(it, in.job()) }
+	switch in.mode {
+	case "distro":
+		dialogFrame(panel, L.BkRestoreNewDistro(), whenText(it.Time), func() {
+			field(L.ColName(), func() { ui.TextInput(in.name).Label(L.ColName()).Style(fill).AutoFocus() })
+			a.pathField(L.WSLLocation(), in.location, true)
+		}, closeIt, L.BkRestore(), func() bool { return validDistroName(in.name.Get()) && in.location.Get() != "" }, run)
+	case "files":
+		dialogFrame(panel, L.BkRestoreFiles(), L.BkRestoreFilesHelp(), func() {
+			var names []string
+			for _, d := range a.wsl.distros {
+				names = append(names, d.Name)
+			}
+			field(L.WSLDistribution(), func() { ui.Select(in.name, names).Label(L.WSLDistribution()).Style(fill) })
+			field(L.BkOnlyPath(), func() { ui.TextInput(in.prefix).Placeholder("home/user/project").Label(L.BkOnlyPath()).Style(fill) })
+			field(L.BkIntoFolder(), func() { ui.TextInput(in.dir).Label(L.BkIntoFolder()).Style(fill) })
+		}, closeIt, L.BkRestore(), func() bool { return in.name.Get() != "" && strings.HasPrefix(in.dir.Get(), "/") }, run)
+	case "volume":
+		dialogFrame(panel, L.BkRestoreNewVolume(), whenText(it.Time), func() {
+			field(L.ColName(), func() { ui.TextInput(in.name).Label(L.ColName()).Style(fill).AutoFocus() })
+		}, closeIt, L.BkRestore(), func() bool { return strings.TrimSpace(in.name.Get()) != "" }, run)
+	case "over-distro", "over-volume":
+		name := in.name.Peek()
+		dialogFrame(panel, L.BkRestoreOver(name), "", func() {
+			callout(toneWarn, iconAlert, L.BkRestoreOverMessage(), nil)
+			field(L.ConfirmTypeName(name), func() { ui.TextInput(in.confirm).Placeholder(name).Label(L.ConfirmTypeName(name)).Style(fill) })
+		}, closeIt, L.BkRestore(), func() bool { return in.confirm.Get() == name }, run)
+	case "unlock":
+		dialogFrame(panel, L.BkUnlock(), in.dir.Peek(), func() {
+			field(L.BkPassword(), func() { ui.TextInput(in.password).Password(true).AutoFocus().Label(L.BkPassword()).Style(fill) })
+		}, closeIt, L.BkUnlock(), func() bool { return in.password.Get() != "" }, func() {
+			closeIt()
+			dir, pw := in.dir.Peek(), in.password.Peek()
+			in.password.Set("")
+			a.async(func(ctx context.Context) func() {
+				err := checkRepoPassword(dir, pw)
+				if err == nil {
+					a.k.RememberPassword(dir, pw)
 				}
-				if dangerButton(c, L.Delete()).Clicked() {
-					a.ask(L.BkDeletePlanTitle(pl.Name), L.BkDeletePlanMessage(), L.Delete(), func(bool) {
-						id := pl.ID
-						a.async(func(ctx context.Context) func() {
-							err := a.k.Scheduler.Delete(id)
-							return func() {
-								if err != nil {
-									a.notify(friendlyError(err), true)
-								}
-								p.plansLoaded, p.psel = false, -1
-							}
+				return func() {
+					if err != nil {
+						a.notify(L.BkWrongPassword(), true)
+						return
+					}
+					a.bk.loaded = false
+					a.loadCatalog()
+				}
+			})
+		})
+	case "project":
+		exists := func(name string) bool {
+			a.rev.Get()
+			for _, v := range a.vol.list {
+				if v.Name == name {
+					return true
+				}
+			}
+			return false
+		}
+		dialogFrame(panel, L.BkRestoreProjectTitle(it.Source.Name), L.BkRestoreProjectHelp(), func() {
+			ui.ScrollView().Style(fill, s.MaxHeight(440), s.Gap(sp3)).Children(func() {
+				a.pathField(L.BkFilesInto(), in.dir, true)
+				small(L.BkFilesIntoHelp())
+				for _, v := range in.vols {
+					ui.Checkbox(v.on, L.BkRestoreVolumeCheck(v.from))
+					ui.Show(v.on, func() {
+						ui.Column().Style(fill, s.Gap(6), s.Padding(0, 0, 0, 28)).Children(func() {
+							field(L.BkVolumeInto(), func() { ui.TextInput(v.into).Label(L.BkVolumeInto()).Style(fill) })
+							ui.Show(func() bool { return exists(strings.TrimSpace(v.into.Get())) }, func() {
+								ui.Text(func() string { return L.BkVolumeExists(strings.TrimSpace(v.into.Get())) }).Style(s.TextColor(colWarnInk), s.FontSize(sizeSmall))
+								ui.TextInput(v.confirm).Placeholder(L.BkTypeVolume()).Label(L.BkTypeVolume()).Style(fill)
+							})
 						})
 					})
 				}
 			})
-			ui.Column(c.Key("plan-rows")).FillWidth().Gap(2).Children(func() {
-				planRow(c, L.BkTargets(), planTargets(pl))
-				planRow(c, L.BkDestination(), pl.Destination.Path)
-				planRow(c, L.BkKind(), kindLabel(pl.Destination.Kind))
-				planRow(c, L.BkSchedule(), scheduleText(pl.Schedule))
-				r := pl.Retention
-				planRow(c, L.BkRetention(), L.BkRetentionText(r.KeepLast, r.KeepDaily, r.KeepWeekly, r.KeepMonthly))
-				planRow(c, L.BkRetries(), itoa(pl.Retry.Max))
-				cons := L.BkStopFirst()
-				if pl.Live {
-					cons = L.BkLive()
+		}, closeIt, L.BkRestore(), func() bool {
+			some := strings.TrimSpace(in.dir.Get()) != ""
+			for _, v := range in.vols {
+				if !v.on.Get() {
+					continue
 				}
-				planRow(c, L.BkConsistency(), cons)
-			})
-			small(c, L.BkRunsClosed())
-		})
-		ui.Box(c).Height(12)
-		card(c, L.BkHistory(), func() {
-			if p.history == nil {
-				id := pl.ID
-				p.history = []scheduler.Record{}
-				a.async(func(ctx context.Context) func() {
-					h := a.k.Scheduler.History(id, 30)
-					return func() { p.history = h }
-				})
+				into := strings.TrimSpace(v.into.Get())
+				if into == "" || (exists(into) && v.confirm.Get() != into) {
+					return false
+				}
+				some = true
 			}
-			if len(p.history) == 0 {
-				small(c, L.BkNoHistory())
+			return some
+		}, run)
+	}
+}
+
+// labelSelect is a drop-down of values shown by their labels.
+func labelSelect(val *ui.Signal[string], values []string, label func(string) string, name string) ui.Element {
+	labels := make([]string, len(values))
+	for i, v := range values {
+		labels[i] = label(v)
+	}
+	shown := ui.NewSignal(label(val.Peek()))
+	ui.Watch(shown.Get, func(l, _ string) {
+		for i, v := range labels {
+			if v == l {
+				val.Set(values[i])
 			}
-			for i, r := range p.history {
-				ui.Row(c.Key("h" + itoa(i))).FillWidth().Gap(12).Children(func() {
-					small(c, r.Start.Local().Format("2006-01-02 15:04")).Width(130).Shrink(0)
-					if r.Result == "ok" {
-						ui.Text(c, L.BkHistoryOK(len(r.Items), len(r.Expired))).FontSize(13).TextColor(c.Theme().Success)
-					} else {
-						ui.Text(c, friendlyError(errors.New(r.Result))).FontSize(13).TextColor(c.Theme().Danger)
+		}
+	})
+	return ui.Select(shown, labels).Label(name)
+}
+
+// planDialog is the plan editor.
+func (a *App) planDialog(panel ui.Element) {
+	in := a.bk.plan
+	if in == nil {
+		return
+	}
+	closeIt := func() { a.bk.open.Set(false) }
+	title := L.BkNewPlan()
+	if in.p.Name != "" {
+		title = in.p.Name
+	}
+	dialogFrame(panel, title, "", func() {
+		panel.Style(s.Width(dialogWidth + 80))
+		ui.ScrollView().Style(fill, s.MaxHeight(520), s.Gap(sp4)).Children(func() {
+			field(L.ColName(), func() { ui.TextInput(in.name).Label(L.ColName()).Style(fill) })
+			field(L.BkTargets(), func() {
+				ui.Dynamic(func() {
+					a.rev.Get()
+					if in.options == nil {
+						spinnerLine(L.Loading())
+						return
+					}
+					for _, o := range in.options {
+						ui.Checkbox(in.targets[o], targetTitle(o))
+						switch {
+						case o.Kind == backup.SourceVolume && in.volProject[o.Name] != "":
+							proj := scheduler.Target{Kind: backup.SourceCompose, Name: in.volProject[o.Name]}
+							ui.Show(func() bool { return in.chosen(proj) }, func() {
+								small(L.BkInProject(proj.Name)).Style(s.Padding(0, 0, 0, 28))
+							})
+						case o.Kind == backup.SourceCompose && len(in.external[o.Name]) > 0:
+							ui.Show(func() bool { return in.chosen(o) }, func() {
+								ui.Text(L.BkProjectExternal(strings.Join(in.external[o.Name], ", "))).Style(s.FontSize(sizeSmall), s.TextColor(colWarnInk), s.Padding(0, 0, 0, 28))
+							})
+						}
 					}
 				})
-			}
+			})
+			field(L.BkKind(), func() {
+				labelSelect(in.kind, []string{string(backup.KindRepo), string(backup.KindArchive), string(backup.KindFolder)},
+					func(v string) string { return kindLabel(backup.Kind(v)) }, L.BkKind()).Style(s.Width(240))
+				small(L.BkKindHelp())
+			})
+			ui.Show(func() bool { return in.kind.Get() == string(backup.KindArchive) }, func() {
+				field(L.BkCompression(), func() {
+					labelSelect(in.compression, []string{string(backup.CompressZstd), string(backup.CompressGzip), string(backup.CompressNone)},
+						compressionLabel, L.BkCompression()).Style(s.Width(240))
+				})
+			})
+			a.pathField(L.BkDestination(), in.dest, true)
+			ui.Show(func() bool { return in.kind.Get() == string(backup.KindRepo) }, func() {
+				field(L.BkEncrypt(), func() {
+					ui.Checkbox(in.encrypt, L.BkEncryptOption())
+					small(L.BkEncryptHelp())
+					ui.Show(in.encrypt, func() {
+						ui.TextInput(in.pw1).Password(true).Placeholder(L.BkPassword()).Label(L.BkPassword()).Style(fill)
+						ui.TextInput(in.pw2).Password(true).Placeholder(L.BkPasswordAgain()).Label(L.BkPasswordAgain()).Style(fill)
+					})
+				})
+			})
+			field(L.BkSchedule(), func() {
+				ui.Row().Style(rowGap, s.Gap(sp2), s.Wrap(true)).Children(func() {
+					labelSelect(in.every, []string{string(scheduler.Daily), string(scheduler.Weekly), string(scheduler.Monthly), string(scheduler.Hourly), string(scheduler.Manual)},
+						everyLabel, L.BkSchedule())
+					ui.Show(func() bool { return in.every.Get() == string(scheduler.Weekly) }, func() {
+						ui.Select(in.weekday, []string{L.Mon(), L.Tue(), L.Wed(), L.Thu(), L.Fri(), L.Sat(), L.Sun()}).Label(L.BkWeekday())
+					})
+					ui.Show(func() bool { return in.every.Get() == string(scheduler.Monthly) }, func() {
+						ui.Select(in.day, numbers(1, 28, 1)).Label(L.BkDay())
+					})
+					ui.Show(func() bool {
+						e := in.every.Get()
+						return e != string(scheduler.Manual) && e != string(scheduler.Hourly)
+					}, func() {
+						small(L.BkAt())
+						ui.Select(in.hour, numbers(0, 23, 1)).Label(L.BkHour()).Style(s.MinWidth(80))
+						ui.Text(":")
+					})
+					ui.Show(func() bool { return in.every.Get() == string(scheduler.Hourly) }, func() { small(L.BkAtMinute()) })
+					ui.Show(func() bool { return in.every.Get() != string(scheduler.Manual) }, func() {
+						ui.Select(in.minute, numbers(0, 55, 5)).Label(L.BkMinute()).Style(s.MinWidth(80))
+					})
+				})
+			})
+			field(L.BkRetention(), func() {
+				small(L.BkRetentionHelp())
+				ui.Box().Style(fill, s.Columns(s.Repeat(4, s.Fr(1))), s.Gap(sp2)).Children(func() {
+					for _, k := range []struct {
+						v     *ui.Signal[string]
+						label string
+					}{{in.keepLast, L.BkKeepLast()}, {in.keepDaily, L.BkKeepDaily()}, {in.keepWeekly, L.BkKeepWeekly()}, {in.keepMonthly, L.BkKeepMonthly()}} {
+						ui.Column().Style(s.Gap(4)).Children(func() {
+							small(k.label)
+							ui.TextInput(k.v).Label(k.label).Style(fill)
+						})
+					}
+				})
+			})
+			field(L.BkRetries(), func() {
+				ui.TextInput(in.retries).Label(L.BkRetries()).Style(s.Width(90))
+				small(L.BkRetriesHelp())
+			})
+			field(L.BkConsistency(), func() {
+				ui.Checkbox(in.live, L.BkLiveOption())
+				small(L.BkLiveHelp())
+			})
+			field(L.BkNotify(), func() {
+				ui.Checkbox(in.notify, L.BkNotifyFail())
+				ui.Checkbox(in.notifyOK, L.BkNotifyOK())
+			})
+			field(L.BkEnabled(), func() {
+				ui.Switch(in.enabled, L.BkEnabled())
+				small(L.BkEnabledHelp())
+			})
 		})
-	})
-}
-
-// planRow is one label and value of the plan card: the label in a fixed
-// column, the value beside it.
-func planRow(c *ui.Context, label, value string) {
-	ui.Row(c.Key("pr-" + label)).FillWidth().MinHeight(32).Gap(16).AlignItems(ui.Center).Children(func() {
-		muted(c, label).Width(160).Shrink(0)
-		ui.Text(c, value).Grow(1).MinWidth(0).SingleLine().Tooltip(value).Selectable()
-	})
-}
-
-// projectManifest returns a project backup's manifest, reading it in the
-// background the first time. done is false while it is being read; a
-// version 1 backup is done with a nil manifest.
-func (a *App) projectManifest(it backup.Item) (m *backup.ProjectManifest, done bool) {
-	p := &a.bk
-	key := itemKey(it)
-	if p.manifestDone[key] {
-		return p.manifests[key], true
-	}
-	if p.manifests == nil {
-		p.manifests, p.manifestDone = map[string]*backup.ProjectManifest{}, map[string]bool{}
-	}
-	if _, reading := p.manifests[key]; !reading {
-		p.manifests[key] = nil
-		a.async(func(ctx context.Context) func() {
-			m, err := backup.ReadProjectManifest(ctx, it)
-			return func() {
-				if err != nil {
-					a.notify(friendlyError(err), true)
-				}
-				p.manifests[key], p.manifestDone[key] = m, true
+		ui.Text(func() string {
+			if _, err := in.buildPlan(); err != nil {
+				return friendlyError(err)
 			}
-		})
-	}
-	return nil, false
-}
-
-// projectContents lists what a project backup holds, with the same names
-// and types as the Compose page's Data card.
-func (a *App) projectContents(c *ui.Context, it backup.Item) {
-	m, done := a.projectManifest(it)
-	ui.Column(c.Key("contents")).FillWidth().Gap(2).Padding(0, 0, 0, 36).Children(func() {
-		if !done {
-			ui.Spinner(c).Size(16, 16)
-			return
-		}
-		if m == nil {
-			small(c, L.BkProjectV1())
-			return
-		}
-		dataRow(c, "files", rowFiles, strings.Join(m.Files, ", "), L.BkProjectFiles(), nil)
-		for _, f := range m.Folders {
-			name := f.Source
-			if f.Relative != "" {
-				name = "./" + f.Relative
-			}
-			dataRow(c, "f-"+f.ID, rowFolder, name, f.Source, nil)
-		}
-		for _, v := range m.Volumes {
-			dataRow(c, "v-"+v.Name, rowVolume, v.Name, L.BkProjectVolumeLine(v.Key), nil)
-		}
-		if len(m.External) > 0 {
-			small(c, L.BkProjectExternal(strings.Join(m.External, ", ")))
-		}
+			return ""
+		}).Style(s.TextColor(colDanger), s.FontSize(sizeSmall))
+	}, closeIt, L.Save(), func() bool { _, err := in.buildPlan(); return err == nil }, func() {
+		closeIt()
+		a.savePlan(in)
 	})
-}
-
-// projectRestoreActions are the restore buttons of a project backup: the
-// whole project, or one of its volumes.
-func (a *App) projectRestoreActions(c *ui.Context, it backup.Item) {
-	p := &a.bk
-	m, done := a.projectManifest(it)
-	if !done {
-		return
-	}
-	choices := func(only string) []volChoice {
-		var vs []volChoice
-		if m != nil {
-			for _, v := range m.Volumes {
-				vs = append(vs, volChoice{from: v.Name, key: v.Key, into: v.Name, on: only == "" || only == v.Name})
-			}
-		}
-		return vs
-	}
-	if ui.PrimaryButton(c.Key("project"), L.BkRestoreProject()).Clicked() {
-		p.rin, p.dlg = restoreInput{mode: "project", vols: choices("")}, "restore"
-		a.loadVolumes()
-	}
-	if m == nil {
-		return
-	}
-	for _, v := range m.Volumes {
-		if ui.Button(c.Key("pv-"+v.Name), L.BkRestoreVolumeNamed(v.Name)).Clicked() {
-			p.rin, p.dlg = restoreInput{mode: "project", vols: choices(v.Name)}, "restore"
-			a.loadVolumes()
-		}
-	}
-}
-
-// canDelete reports whether a version can be deleted here: an archive, a
-// folder backup or a repository snapshot, in a location of this PC.
-func (a *App) canDelete(it backup.Item) bool {
-	if a.bk.locationOf(it).ReadOnly {
-		return false
-	}
-	switch it.Kind {
-	case backup.KindArchive, backup.KindFolder:
-		return true
-	case backup.KindRepo:
-		return it.ID != ""
-	}
-	return false
-}
-
-// repoVersions counts the snapshots the catalog shows for a repository.
-func (a *App) repoVersions(dir string) int {
-	n := 0
-	for _, g := range a.bk.groups {
-		for _, it := range g.Items {
-			if it.Kind == backup.KindRepo && it.ID != "" && strings.EqualFold(it.Path, dir) {
-				n++
-			}
-		}
-	}
-	return n
-}
-
-// deleteVersion confirms and deletes one version. In a repository the
-// version is forgotten and its data merged into the versions after it;
-// the last version takes the repository with it.
-func (a *App) deleteVersion(it backup.Item) {
-	p := &a.bk
-	loc := p.locationOf(it)
-	msg := L.BkDeleteMessage()
-	if it.Kind == backup.KindRepo {
-		msg = L.BkDeleteRepoMessage()
-		if a.repoVersions(it.Path) <= 1 {
-			msg = L.BkDeleteRepoLast(it.Path)
-		}
-	}
-	a.ask(L.BkDeleteTitle(), msg, L.Delete(), func(bool) {
-		a.startJob(L.BkDeleteJob(it.Time.Local().Format("2006-01-02 15:04")), func(ctx context.Context, j *jobs.Job) error {
-			err := backup.DeleteVersion(ctx, loc, it)
-			a.k.Jobs.Audit("backup.delete", it.Path, it.ID, err)
-			return err
-		}, func() {
-			p.vsel = -1
-			p.loaded = false
-			a.loadCatalog()
-		})
-	})
-}
-
-// versionMenu is the right-click menu of a version: check, restore, delete.
-func (a *App) versionMenu(row int, it backup.Item) func(m *ui.Menu) {
-	return func(m *ui.Menu) {
-		if m.Item(L.BkVerify()).Chosen() {
-			a.bk.vsel = row
-			a.verifyItem(it)
-		}
-		if m.Item(L.Delete() + "…").Disabled(!a.canDelete(it)).Chosen() {
-			a.bk.vsel = row
-			a.deleteVersion(it)
-		}
-	}
 }

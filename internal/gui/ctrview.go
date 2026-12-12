@@ -2,111 +2,168 @@ package gui
 
 import (
 	"context"
+	"sort"
+	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/YuanZhe-99/WSLPilot/internal/restart"
 	"github.com/YuanZhe-99/WSLPilot/internal/wslc"
-	"github.com/YuanZhe-99/WSLPilot/internal/wtprofile"
 	L "github.com/YuanZhe-99/WSLPilot/locales"
 )
 
-// openRun opens the run dialog, for an image or empty.
-func (a *App) openRun(image string) {
-	a.ctr.in = ctrInput{image: image, start: true, restart: restart.No}
-	a.ctr.dlg = "run"
+// The container table's columns, after the name (which takes the rest).
+const (
+	colState   float32 = 130
+	colPorts   float32 = 170
+	colCPU     float32 = 110
+	colMemory  float32 = 96
+	colRestart float32 = 120
+)
+
+// The table looks: a header of eyebrow labels and rows with lines between.
+var (
+	tableBox  = s.Of(fill, s.Radius(radiusCard), s.BorderWidth(1), s.BorderColor(colBorder), s.Background(colPane), s.Overflow(s.Clip))
+	tableHead = s.Of(row, fill, s.Gap(sp3), s.Padding(sp2, sp4), s.Background(colInset), s.BorderWidth(0, 0, 1, 0), s.BorderColor(colBorder))
+	tableRow  = s.Of(row, fill, s.Gap(sp3), s.Padding(sp2, sp4), s.MinHeight(rowH+8), s.BorderWidth(0, 0, 1, 0), s.BorderColor(colLine),
+		s.Hover(s.Background(colHover)))
+	groupHead = s.Of(row, fill, s.Gap(sp2), s.Padding(6, sp4), s.Background(colInset), s.BorderWidth(0, 0, 1, 0), s.BorderColor(colLine))
+)
+
+// cell is a fixed-width table cell.
+func cell(w float32, fn func()) ui.Element {
+	return ui.Row().Style(rowGap, s.Width(w), s.NoShrink(true)).Children(fn)
 }
 
-// containersView draws the WSL Containers page: containers, images or
-// networks, as the design.
-func (a *App) containersView(c *ui.Context) {
+// headCell is a header label of a fixed-width column (0 = the rest).
+func headCell(w float32, label string) {
+	st := s.Of(eyebrow, oneLine)
+	if w == 0 {
+		ui.Text(strings.ToUpper(label)).Style(st, grow)
+		return
+	}
+	ui.Text(strings.ToUpper(label)).Style(st, s.Width(w), s.NoShrink(true))
+}
+
+// containersView is the WSL Containers page: containers, images and
+// networks, by the segmented control.
+func (a *App) containersView() {
 	p := &a.ctr
 	if !p.loaded && !p.loading {
 		a.loadContainers()
 	}
-	sub := ""
-	if a.report != nil && a.report.HasWSLc() {
-		sub = L.CtrSubtitle(a.report.WSLc.Client.Version)
+	if !a.vol.loaded && !a.vol.loading {
+		a.loadVolumes()
 	}
-	a.head(c, paneHead{icon: iconBox, title: L.NavWSLc(), sub: sub, actions: func() {
-		if len(p.sessions) > 1 {
-			ui.Select(c.Key("session"), &p.choice, p.sessions).Label(L.CtrSession()).Width(190).OnChange(func() { a.selectSession(p.choice) })
-		}
-		ui.Segmented(c.Key("tabs"), &p.tab, L.CtrContainers(), L.CtrImages(), L.CtrNetworks()).Label(L.NavWSLc())
-		iconButtonAction(c, "refresh", iconRefresh, L.Refresh(), a.loadContainers)
-		if ui.Button(c.Key("cleanup"), L.CtrCleanup()).Clicked() {
-			a.openCleanup()
-		}
-		switch p.tab {
-		case 0:
-			if ui.PrimaryButton(c.Key("run"), L.CtrRun()).Clicked() {
-				a.openRun("")
+	a.head(paneHead{title: L.NavWSLc(), sub: func() string {
+		a.rev.Get()
+		if a.report != nil && a.report.HasWSLc() {
+			if sess := p.session.Get(); sess != "" {
+				return L.CtrSubtitleSession(a.report.WSLc.Client.Version, sess)
 			}
-		case 1:
-			if ui.PrimaryButton(c.Key("pull"), L.ImgPull()).Clicked() {
-				p.in, p.dlg = ctrInput{}, "pull"
-			}
-		case 2:
-			if ui.PrimaryButton(c.Key("net"), L.NetCreate()).Clicked() {
-				p.in, p.dlg = ctrInput{}, "network"
-			}
+			return L.CtrSubtitle(a.report.WSLc.Client.Version)
 		}
+		return ""
+	}, actions: func() {
+		ui.Show(func() bool { a.rev.Get(); return len(p.sessions) > 1 }, func() {
+			ui.Dynamic(func() {
+				a.rev.Get()
+				ui.Select(p.session, p.sessions).Label(L.CtrSession()).Style(s.Width(180)).OnChange(func() { a.selectSession(p.session.Peek()) })
+			})
+		})
+		iconButton(iconRefresh, L.Refresh(), a.loadContainers)
+		button(iconBroom, L.CtrCleanup(), false, a.openCleanup)
+		ui.DynamicOn(p.tab.Get, func(tab int) {
+			switch tab {
+			case 1:
+				button(iconDownload, L.ImgPull(), true, func() { a.openCtrDialog("pull") })
+			case 2:
+				button(iconPlus, L.NetCreate(), true, func() { a.openCtrDialog("network") })
+			default:
+				button(iconPlay, L.CtrRun(), true, func() { a.openRun("") })
+			}
+		})
 	}})
-	if a.report != nil && !a.report.HasWSLc() {
-		body(c, func() { emptyState(c, iconBox, L.DashNotFound(), L.DashWSLcHint(), nil) })
-		return
-	}
-	body(c, func() {
-		if a.ctr.client.Load() != nil {
-			callout(c, "other-session", toneWarn, iconAlert, L.CtrOtherSession(p.choice), nil)
-		}
-		if p.err != nil {
-			callout(c, "err", toneBad, iconAlert, friendlyError(p.err), nil)
-		}
-		switch p.tab {
-		case 1:
-			a.imageList(c)
-		case 2:
-			a.networkList(c)
-		default:
-			a.containerList(c)
-		}
+	ui.Show(func() bool { a.rev.Get(); return a.report != nil && !a.report.HasWSLc() }, func() {
+		body(false, func() { emptyState(iconBox, L.DashNotFound(), L.DashWSLcHint(), nil) })
+	}, func() {
+		body(true, func() {
+			ui.Dynamic(func() {
+				a.rev.Get()
+				if p.err != nil {
+					callout(toneBad, iconAlert, friendlyError(p.err), nil)
+				}
+			})
+			a.ctrToolbar()
+			ui.DynamicOn(p.tab.Get, func(tab int) {
+				switch tab {
+				case 1:
+					a.imageList()
+				case 2:
+					a.networkList()
+				default:
+					a.containerList()
+				}
+			})
+		})
 	})
-	a.containerDialogs(c)
+	a.containerDialog()
 }
 
-// iconButtonAction is iconButton with its action.
-func iconButtonAction(c *ui.Context, key string, icon *ui.SVG, label string, fn func()) {
-	if iconButton(c, key, icon, label, false) {
-		fn()
+// ctrToolbar is the segmented control with counts, the filter chips and
+// the search field.
+func (a *App) ctrToolbar() {
+	p := &a.ctr
+	ui.Row().Style(rowGap, fill, s.Gap(sp3)).Children(func() {
+		ui.Dynamic(func() {
+			a.rev.Get()
+			segChoice(p.tab, L.NavWSLc(), L.CtrContainersN(len(p.visible())), L.CtrImagesN(len(p.images)), L.CtrNetworksN(len(p.networks)))
+		})
+		ui.Show(func() bool { return p.tab.Get() == 0 }, func() {
+			ui.Row().Style(rowGap, s.Gap(6)).Children(func() {
+				for i, label := range []string{L.FilterAll(), L.FilterRunning(), L.FilterStopped()} {
+					chip(label, func() bool { return p.filter.Get() == i }, func() { p.filter.Set(i) })
+				}
+			})
+		})
+		ui.Spacer()
+		ui.TextInput(p.query).Search().Placeholder(L.CtrSearch()).Label(L.CtrSearch()).Style(s.Width(220))
+	})
+}
+
+// shown reports whether a container passes the chips and the search.
+func (p *containersPage) shown(c wslc.ContainerSummary) bool {
+	switch p.filter.Get() {
+	case 1:
+		if !c.Running() {
+			return false
+		}
+	case 2:
+		if c.Running() {
+			return false
+		}
 	}
+	q := strings.ToLower(strings.TrimSpace(p.query.Get()))
+	return q == "" || strings.Contains(strings.ToLower(c.Names), q) || strings.Contains(strings.ToLower(c.Image), q)
 }
 
-// tableBox frames a table as the design's cards.
-func tableBox(c *ui.Context, key string, grow bool, fn func()) {
-	b := ui.Column(c.Key(key)).FillWidth().Radius(cardRadius).Border(1, c.Theme().Border).Clip()
-	if grow {
-		b.Grow(1).MinHeight(0)
-	}
-	b.Children(fn)
-}
-
-// containerState is a container's state as a colored label.
-func containerState(s wslc.ContainerSummary, d wslc.Container) (string, tone) {
+// containerState is a container's state as a word and tone.
+func containerState(c wslc.ContainerSummary, d wslc.Container) (string, tone) {
 	switch {
-	case s.Running() && d.State.Health != nil && d.State.Health.Status == "healthy":
+	case c.Running() && d.State.Health != nil && d.State.Health.Status == "healthy":
 		return L.CtrHealthy(), toneGood
-	case s.Running() && d.State.Health != nil && d.State.Health.Status == "unhealthy":
+	case c.Running() && d.State.Health != nil && d.State.Health.Status == "unhealthy":
 		return L.CtrUnhealthy(), toneBad
-	case s.Running():
+	case c.Running():
 		return L.StateRunning(), toneGood
-	case s.State == "exited" && d.State.ExitCode != 0:
+	case c.State == "exited" && d.State.ExitCode != 0:
 		return L.CtrExited(d.State.ExitCode), toneBad
-	case s.State == "exited":
+	case c.State == "exited":
 		return L.CtrExited(0), toneNeutral
 	}
-	return s.State, toneNeutral
+	return c.State, toneNeutral
 }
 
 // restartText names a restart policy.
@@ -122,227 +179,393 @@ func restartText(pol string) string {
 	return L.CtrRestartOnFailure()
 }
 
-func (a *App) containerList(c *ui.Context) {
-	p := &a.ctr
-	vis := p.visible()
-	if p.loaded && len(vis) == 0 {
-		emptyState(c, iconBox, L.CtrNone(), L.CtrNoneHint(), func() {
-			if ui.PrimaryButton(c.Key("run-empty"), L.CtrRun()).Clicked() {
-				a.openRun("")
-			}
-		})
-		return
+// percent reads "12.5%" as 0.125 (0 when unreadable).
+func percent(v string) float64 {
+	f, err := strconv.ParseFloat(strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(v), "%")), 64)
+	if err != nil {
+		return 0
 	}
-	hasLogs := p.csel >= 0 && p.csel < len(vis)
-	tableBox(c, "ctr-table", !hasLogs, func() {
-		cols := []ui.TableColumn{{Title: L.ColName()}, {Title: L.CtrImage()}, {Title: L.ColState(), Width: 120}, {Title: L.CtrPorts()}, {Title: L.CtrCPU(), Width: 64, Align: ui.End}, {Title: L.CtrMemory(), Width: 90, Align: ui.End}, {Title: L.CtrRestartPolicy(), Width: 130}}
-		t := ui.Table(c, &p.cl, cols, len(vis), func(row, col int) {
-			s := vis[row]
-			d := p.detail[shortID(s.ID)]
-			st := p.stats[shortID(s.ID)]
-			switch col {
-			case 0:
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, s.Names).FontWeight(600).SingleLine()
-					if proj := d.Labels["com.docker.compose.project"]; proj != "" {
-						pill(c, proj, selTone(toneNeutral, row == p.csel))
-					}
-				})
-			case 1:
-				ui.Text(c, s.Image).SingleLine()
-			case 2:
-				label, k := containerState(s, d)
-				stateText(c, label, selTone(k, row == p.csel))
-			case 3:
-				ui.Text(c, strings.ReplaceAll(s.Ports, "->", "→")).SingleLine()
-			case 4:
-				ui.Text(c, dashIfEmpty(st.CPUPerc))
-			case 5:
-				ui.Text(c, dashIfEmpty(strings.SplitN(st.MemUsage, " /", 2)[0]))
-			case 6:
-				ui.Text(c, restartText(d.Labels[restart.Label])).SingleLine()
+	return f / 100
+}
+
+// containerList is the containers grouped by Compose project, then the
+// others, with the chosen one's detail under them.
+func (a *App) containerList() {
+	p := &a.ctr
+	ui.Dynamic(func() {
+		a.rev.Get()
+		if p.loaded && len(p.visible()) == 0 {
+			emptyState(iconBox, L.CtrNone(), L.CtrNoneHint(), func() {
+				button(iconPlay, L.CtrRun(), true, func() { a.openRun("") })
+			})
+			return
+		}
+		groups := map[string][]wslc.ContainerSummary{}
+		var names []string
+		for _, c := range p.visible() {
+			if !p.shown(c) {
+				continue
+			}
+			g := p.project(c)
+			if _, ok := groups[g]; !ok {
+				names = append(names, g)
+			}
+			groups[g] = append(groups[g], c)
+		}
+		sort.Slice(names, func(i, j int) bool {
+			if (names[i] == "") != (names[j] == "") {
+				return names[j] == ""
+			}
+			return names[i] < names[j]
+		})
+		ui.Column().Style(tableBox).Children(func() {
+			ui.Row().Style(tableHead).Children(func() {
+				headCell(0, L.ColName())
+				headCell(colState, L.ColState())
+				headCell(colPorts, L.CtrPorts())
+				headCell(colCPU, L.CtrCPU())
+				headCell(colMemory, L.CtrMemory())
+				headCell(colRestart, L.CtrRestartPolicy())
+			})
+			if len(names) == 0 {
+				small(L.CtrNoMatch()).Style(s.Padding(sp4))
+			}
+			for _, g := range names {
+				if len(names) > 1 || g != "" {
+					a.containerGroup(g, groups[g])
+				}
+				for _, c := range groups[g] {
+					a.containerRow(c)
+				}
 			}
 		})
-		if !hasLogs {
-			t.Grow(1)
-		} else {
-			t.Height(min(float32(len(vis)+1)*tableRowH+8, 260))
+		if c, ok := p.find(p.sel.Get()); ok {
+			a.containerDetail(c)
 		}
 	})
-	if hasLogs {
-		a.containerPanel(c, vis[p.csel])
-	}
 }
 
-func dashIfEmpty(s string) string {
-	if strings.TrimSpace(s) == "" {
+// containerGroup is a group's header: the Compose project and a link to
+// it, or "Other containers".
+func (a *App) containerGroup(project string, cs []wslc.ContainerSummary) {
+	ui.Row().Style(groupHead).Children(func() {
+		if project == "" {
+			ui.Text(L.CtrOther()).Style(eyebrow, grow)
+			return
+		}
+		ui.Icon(iconLayers).Style(sq(13), s.TextColor(colMuted))
+		ui.Text(project).Style(textBold, s.FontSize(sizeSmall))
+		small(L.CtrInProject(len(cs))).Style(grow)
+		link(L.CtrOpenProject(), func() { a.openProject(project) })
+	})
+}
+
+// containerRow is a container in the table.
+func (a *App) containerRow(c wslc.ContainerSummary) {
+	p := &a.ctr
+	d := p.detail[shortID(c.ID)]
+	st := p.stats[shortID(c.ID)]
+	on := func() bool { return p.sel.Get() == c.ID }
+	ui.ButtonBase().Label(c.Names).OnClick(func() {
+		if p.sel.Peek() == c.ID {
+			return
+		}
+		p.sel.Set(c.ID)
+		p.dtab.Set(0)
+		a.openLogs(c.ID)
+	}).Style(tableRow, s.Dynamic(func() s.Attr {
+		if on() {
+			return s.Of(s.Background(colAccentTint), s.Hover(s.Background(colAccentTint)))
+		}
+		return s.Of()
+	})).Children(func() {
+		ui.Row().Style(rowGap, grow, s.Gap(10)).Children(func() {
+			tile(tileContainer, tileSmall, iconBox, "")
+			ui.Column().Style(grow, s.Gap(1)).Children(func() {
+				ui.Text(c.Names).Style(textBold, oneLine)
+				ui.Text(c.Image).Style(textSmall, oneLine)
+			})
+		})
+		label, k := containerState(c, d)
+		cell(colState, func() { stateLine(label, k) })
+		cell(colPorts, func() {
+			ports := portList(d)
+			if len(ports) == 0 {
+				small("—")
+				return
+			}
+			ui.Text(strings.Join(ports, ", ")).Style(s.FontSize(sizeSmall), s.TextColor(colAccent), oneLine)
+		})
+		cell(colCPU, func() {
+			if st.CPUPerc == "" {
+				small("—")
+				return
+			}
+			ui.Box().Style(s.Width(44)).Children(func() { bar(4, seg{percent(st.CPUPerc), colAccent}) })
+			ui.Text(st.CPUPerc).Style(s.FontSize(sizeSmall), oneLine)
+		})
+		cell(colMemory, func() {
+			small(dashIfEmpty(strings.SplitN(st.MemUsage, " /", 2)[0]))
+		})
+		cell(colRestart, func() { small(restartText(d.Labels[restart.Label])).Style(oneLine) })
+	})
+}
+
+// dashIfEmpty shows "—" for nothing.
+func dashIfEmpty(v string) string {
+	if strings.TrimSpace(v) == "" {
 		return "—"
 	}
-	return s
+	return v
 }
 
-// containerPanel is the selected container's logs card with its actions.
-func (a *App) containerPanel(c *ui.Context, s wslc.ContainerSummary) {
+// containerDetail is the chosen container: hero with its commands, and
+// the Logs, Details, Mounts and Environment tabs.
+func (a *App) containerDetail(c wslc.ContainerSummary) {
 	p := &a.ctr
-	t := c.Theme()
-	d := p.detail[shortID(s.ID)]
-	if p.logsFor != s.ID {
-		a.openLogs(s.ID)
-	}
-	ui.Column(c.Key("ctr-logs")).Grow(1).MinHeight(200).FillWidth().Gap(12).Padding(16).Radius(cardRadius).Border(1, t.Border).Background(t.Background).Children(func() {
-		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, L.CtrLogsOf(s.Names)).FontSize(sizeHeading).Bold().Grow(1).SingleLine()
-			ui.Row(c).Width(200).Height(32).Gap(6).Padding(0, 10).Radius(7).Border(1, t.Border).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, iconSearch).Size(13, 13).TextColor(t.TextMuted)
-				ui.TextInputBase(c.Key("log-q"), &p.logQuery).Grow(1).Placeholder(L.CtrSearchLogs()).Label(L.CtrSearchLogs())
-			})
-			if s.Running() {
-				if ui.Button(c.Key("shell"), L.CtrShell()).Clicked() {
-					a.openTerminal(s.Names, []string{"wslc.exe", "container", "exec", "--interactive", "--tty", s.ID, "sh", "-c", "command -v bash >/dev/null && exec bash || exec sh"})
-				}
-				if ui.Button(c.Key("restart"), L.Restart()).Clicked() {
-					a.wslcJob(L.Restart()+" "+s.Names, "", func(ctx context.Context) error { return a.wc().Restart(ctx, s.ID) })
-				}
-				if ui.Button(c.Key("stop"), L.Stop()).Clicked() {
-					a.wslcJob(L.JobStop(s.Names), "", func(ctx context.Context) error { return a.wc().Stop(ctx, -1, s.ID) })
-				}
-			} else if ui.PrimaryButton(c.Key("start"), L.Start()).Clicked() {
-				a.wslcJob(L.JobStart(s.Names), "", func(ctx context.Context) error { return a.wc().Start(ctx, s.ID) })
+	d := p.detail[shortID(c.ID)]
+	label, k := containerState(c, d)
+	card("", nil, func() {
+		hero(func() { tile(tileContainer, 44, iconBox, "") }, c.Names, func() { pill(label, k) }, c.Image+" · "+shortID(c.ID), func() {
+			if c.Running() {
+				button(iconTerminal, L.CtrShell(), false, func() {
+					a.openTerminal(c.Names, []string{"wslc.exe", "container", "exec", "--interactive", "--tty", c.ID, "sh", "-c", "command -v bash >/dev/null && exec bash || exec sh"})
+				})
+				button(iconRestart, L.Restart(), false, func() {
+					a.wslcJob(L.Restart()+" "+c.Names, "", func(ctx context.Context) error { return a.wc().Restart(ctx, c.ID) })
+				})
+				button(iconStop, L.Stop(), false, func() {
+					a.wslcJob(L.JobStop(c.Names), "", func(ctx context.Context) error { return a.wc().Stop(ctx, -1, c.ID) })
+				})
+			} else {
+				button(iconPlay, L.Start(), true, func() {
+					a.wslcJob(L.JobStart(c.Names), "", func(ctx context.Context) error { return a.wc().Start(ctx, c.ID) })
+				})
 			}
-			ui.Button(c.Key("cmore"), "").Label(L.More()).Children(func() { ui.Icon(c, iconSliders).Size(14, 14) }).Menu(func(m *ui.Menu) {
-				if d.ID != "" && d.Labels["com.docker.compose.project"] == "" && m.Item(L.CtrEdit()).Chosen() {
-					p.in, p.dlg = editInput(d), "run"
+			moreButton(func(m *ui.Menu) {
+				if d.ID != "" && d.Labels["com.docker.compose.project"] == "" {
+					m.Item(L.CtrEdit()).OnClick(func() { a.openEdit(d) })
 				}
-				if p.wt && m.Item(L.CtrAddProfile()).Chosen() {
-					name := s.Names
-					a.async(func(ctx context.Context) func() {
-						fr, err := wtprofile.Default()
-						if err == nil {
-							err = fr.Put(wtprofile.ContainerShell(name, "sh"))
-						}
-						return func() {
-							if err != nil {
-								a.notify(friendlyError(err), true)
-							} else {
-								a.notify(L.CtrProfileAdded(), false)
-							}
-						}
-					})
+				if p.wt {
+					m.Item(L.CtrAddProfile()).OnClick(func() { a.addContainerProfile(c.Names) })
 				}
 				m.Separator()
-				if m.Item(L.CtrRemove()).Chosen() {
-					a.ask(L.CtrRemoveTitle(s.Names), L.CtrRemoveMessage(), L.CtrRemove(), func(bool) {
-						a.wslcJob(L.CtrRemove()+" "+s.Names, "wslc.container.remove", func(ctx context.Context) error {
-							return a.wc().Remove(ctx, true, false, s.ID)
+				m.Item(L.CtrRemove()).Danger().OnClick(func() {
+					a.ask(L.CtrRemoveTitle(c.Names), L.CtrRemoveMessage(), L.CtrRemove(), func(bool) {
+						a.wslcJob(L.CtrRemove()+" "+c.Names, "wslc.container.remove", func(ctx context.Context) error {
+							return a.wc().Remove(ctx, true, false, c.ID)
+						})
+					})
+				})
+			})
+		})
+		ui.Tabs(p.dtab, L.CtrLogs(), L.CtrDetails(), L.CtrMounts(), L.CtrEnvironment()).Label(c.Names)
+		ui.DynamicOn(p.dtab.Get, func(tab int) {
+			switch tab {
+			case 1:
+				kvText(L.CtrImage(), c.Image)
+				kvText("ID", d.ID)
+				kvText(L.CtrCreated(), c.CreatedAt)
+				kvText(L.CtrCommand(), strings.Join(append(append([]string{}, d.Config.Entrypoint...), d.Config.Cmd...), " "))
+				kvText(L.CtrPorts(), dashIfEmpty(strings.Join(portList(d), ", ")))
+				kvText(L.CtrNetworks(), dashIfEmpty(c.Networks))
+				kvText(L.CtrRestartPolicy(), restartText(d.Labels[restart.Label]))
+				small(L.CtrRestartNote())
+			case 2:
+				if len(d.Mounts) == 0 {
+					small(L.CtrNoMounts())
+				}
+				for _, m := range d.Mounts {
+					src, kind := m.Source, L.VolFolder()
+					if m.Type == "volume" {
+						src, kind = m.Name, L.NavVolumes()
+					}
+					kv(m.Destination, func() {
+						ui.Row().Style(rowGap).Children(func() {
+							ui.Text(src).Style(mono).Selectable()
+							pill(kind, toneNeutral)
+							if !m.ReadWrite {
+								pill(L.CtrReadOnly(), toneWarn)
+							}
 						})
 					})
 				}
-			})
-		})
-		text := ""
-		if p.logs != nil {
-			text = lastLines(p.logs.String(), 400)
-		}
-		if q := strings.TrimSpace(p.logQuery); q != "" {
-			var keep []string
-			for _, l := range strings.Split(text, "\n") {
-				if strings.Contains(strings.ToLower(l), strings.ToLower(q)) {
-					keep = append(keep, l)
+			case 3:
+				if len(d.Config.Env) == 0 {
+					small(L.CtrNoEnv())
 				}
+				for _, e := range d.Config.Env {
+					k, v, _ := strings.Cut(e, "=")
+					kv(k, func() { ui.Text(v).Style(mono).Selectable() })
+				}
+			default:
+				a.logConsole(c.ID)
 			}
-			text = strings.Join(keep, "\n")
-		}
-		if text == "" {
-			text = L.CtrNoLogs()
-		}
-		ui.Column(c.Key("console-wrap")).Grow(1).MinHeight(0).FillWidth().Children(func() {
-			console(c, "console", text, 2000).Grow(1)
 		})
-		small(c, L.CtrRestartNote())
 	})
 }
 
-func (a *App) imageList(c *ui.Context) {
+// logConsole is the followed log on the console's dark ground, with its
+// toolbar: search, Following, Timestamps and Wrap.
+func (a *App) logConsole(id string) {
 	p := &a.ctr
-	if p.loaded && len(p.images) == 0 {
-		emptyState(c, iconImage, L.ImgNone(), L.ImgNoneHint(), nil)
-		return
-	}
-	tableBox(c, "img-table", true, func() {
-		cols := []ui.TableColumn{{Title: L.ImgRepository()}, {Title: L.ImgTag(), Width: 130}, {Title: "ID", Width: 130}, {Title: L.ColDisk(), Width: 90, Align: ui.End}, {Title: L.ImgCreated(), Width: 180}}
-		ui.Table(c, &p.il, cols, len(p.images), func(row, col int) {
-			im := p.images[row]
-			switch col {
-			case 0:
-				ui.Text(c, im.Repository).FontWeight(600).SingleLine()
-			case 1:
-				ui.Text(c, im.Tag)
-			case 2:
-				ui.Text(c, shortID(strings.TrimPrefix(im.ID, "sha256:")))
-			case 3:
-				ui.Text(c, im.Size)
-			case 4:
-				ui.Text(c, im.CreatedAt).SingleLine()
-			}
-		}).Grow(1)
+	ui.Column().Style(fill, s.Radius(radiusCard), s.Background(colConsole), s.Overflow(s.Clip)).Children(func() {
+		ui.Row().Style(rowGap, fill, s.Gap(sp3), s.Padding(sp2, sp3), s.BorderWidth(0, 0, 1, 0),
+			s.BorderColor(s.RGBA(255, 255, 255, 0.08)), s.TextColor(colConsoleInk)).Children(func() {
+			ui.TextInput(p.logQuery).Search().Placeholder(L.CtrSearchLogs()).Label(L.CtrSearchLogs()).Style(s.Width(220))
+			ui.Spacer()
+			restartLogs := func() { a.openLogs(id) }
+			ui.Checkbox(p.follow, L.CtrFollowing()).OnChange(func() {
+				if p.follow.Peek() {
+					restartLogs()
+				} else if p.logsCancel != nil {
+					p.logsCancel()
+				}
+			}).Style(s.TextColor(colConsoleInk))
+			ui.Checkbox(p.stamps, L.CtrTimestamps()).OnChange(restartLogs).Style(s.TextColor(colConsoleInk))
+			ui.Checkbox(p.wrap, L.CtrWrap()).Style(s.TextColor(colConsoleInk))
+		})
+		ui.ScrollView().Style(fill, s.Height(consoleHeight), s.Padding(sp2, sp3)).FollowEnd().Children(func() {
+			ui.Text(func() string {
+				p.logRev.Get()
+				text := ""
+				if p.logs != nil && p.logsFor == id {
+					text = lastLines(p.logs.String(), 400)
+				}
+				if q := strings.ToLower(strings.TrimSpace(p.logQuery.Get())); q != "" {
+					var keep []string
+					for _, l := range strings.Split(text, "\n") {
+						if strings.Contains(strings.ToLower(l), q) {
+							keep = append(keep, l)
+						}
+					}
+					text = strings.Join(keep, "\n")
+				}
+				if text == "" {
+					return L.CtrNoLogs()
+				}
+				return text
+			}).Style(mono, s.FontSize(12), s.TextColor(colConsoleInk), s.Dynamic(func() s.Attr {
+				return s.NoWrap(!p.wrap.Get())
+			})).Selectable()
+		})
 	})
-	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-		if p.isel >= 0 && p.isel < len(p.images) {
-			im := p.images[p.isel]
-			ui.Text(c, im.Ref()).Bold().Grow(1)
-			if actionButton(c, iconPlay, L.CtrRun(), false).Clicked() {
-				a.openRun(im.Ref())
-			}
-			if dangerButton(c, L.ImgRemove()).Clicked() {
-				a.ask(L.ImgRemoveTitle(im.Ref()), L.ImgRemoveMessage(), L.ImgRemove(), func(bool) {
-					a.wslcJob(L.ImgRemove()+" "+im.Ref(), "wslc.image.remove", func(ctx context.Context) error { return a.wc().RemoveImages(ctx, false, im.Ref()) })
+}
+
+// imageList is the images, with Run and Remove for the chosen one.
+func (a *App) imageList() {
+	p := &a.ctr
+	ui.Dynamic(func() {
+		a.rev.Get()
+		if p.loaded && len(p.images) == 0 {
+			emptyState(iconImage, L.ImgNone(), L.ImgNoneHint(), nil)
+			return
+		}
+		q := strings.ToLower(strings.TrimSpace(p.query.Get()))
+		ui.Column().Style(tableBox).Children(func() {
+			ui.Row().Style(tableHead).Children(func() {
+				headCell(0, L.ImgRepository())
+				headCell(130, L.ImgTag())
+				headCell(130, "ID")
+				headCell(90, L.ColDisk())
+				headCell(200, L.ImgCreated())
+			})
+			for _, im := range p.images {
+				if q != "" && !strings.Contains(strings.ToLower(im.Ref()), q) {
+					continue
+				}
+				ref := im.Ref()
+				ui.ButtonBase().Label(ref).OnClick(func() { p.isel.Set(ref) }).Style(tableRow, s.Dynamic(func() s.Attr {
+					if p.isel.Get() == ref {
+						return s.Background(colAccentTint)
+					}
+					return s.Of()
+				})).Children(func() {
+					ui.Row().Style(rowGap, grow, s.Gap(10)).Children(func() {
+						tile(tileNeutral, tileSmall, iconImage, "")
+						ui.Text(im.Repository).Style(textBold, oneLine)
+					})
+					cell(130, func() { small(im.Tag) })
+					cell(130, func() { ui.Text(shortID(strings.TrimPrefix(im.ID, "sha256:"))).Style(mono, textMuted) })
+					cell(90, func() { small(im.Size) })
+					cell(200, func() { small(im.CreatedAt).Style(oneLine) })
 				})
 			}
+		})
+		ui.DynamicOn(p.isel.Get, a.imageActions)
+	})
+}
+
+// imageActions are the chosen image's Run and Remove, and Prune.
+func (a *App) imageActions(ref string) {
+	ui.Row().Style(rowGap, fill).Children(func() {
+		if ref != "" {
+			ui.Text(ref).Style(textBold, grow)
+			button(iconPlay, L.CtrRun(), false, func() { a.openRun(ref) })
+			ui.Button(L.ImgRemove()).Style(dangerBtn).OnClick(func() {
+				a.ask(L.ImgRemoveTitle(ref), L.ImgRemoveMessage(), L.ImgRemove(), func(bool) {
+					a.wslcJob(L.ImgRemove()+" "+ref, "wslc.image.remove", func(ctx context.Context) error { return a.wc().RemoveImages(ctx, false, ref) })
+				})
+			})
 		} else {
-			small(c, L.ImgPick()).Grow(1)
+			small(L.ImgPick()).Style(grow)
 		}
-		if ui.Button(c.Key("prune"), L.ImgPrune()).Clicked() {
+		ui.Button(L.ImgPrune()).OnClick(func() {
 			a.ask(L.ImgPruneTitle(), L.ImgPruneMessage(), L.ImgPrune(), func(bool) {
 				a.wslcJob(L.ImgPrune(), "wslc.image.prune", func(ctx context.Context) error { _, err := a.wc().Prune(ctx, "image", false); return err })
 			})
-		}
+		})
 	})
 }
 
-func (a *App) networkList(c *ui.Context) {
+// networkList is the networks, with Remove for the chosen one.
+func (a *App) networkList() {
 	p := &a.ctr
-	tableBox(c, "net-table", true, func() {
-		cols := []ui.TableColumn{{Title: L.ColName()}, {Title: L.NetDriver(), Width: 100}, {Title: L.NetSubnet(), Width: 170}, {Title: L.CtrContainers(), Width: 110, Align: ui.End}}
-		ui.Table(c, &p.nl, cols, len(p.networks), func(row, col int) {
-			n := p.networks[row]
-			switch col {
-			case 0:
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, n.Name).FontWeight(600)
-					if n.Builtin() {
-						pill(c, L.NetBuiltin(), toneNeutral)
+	ui.Dynamic(func() {
+		a.rev.Get()
+		ui.Column().Style(tableBox).Children(func() {
+			ui.Row().Style(tableHead).Children(func() {
+				headCell(0, L.ColName())
+				headCell(110, L.NetDriver())
+				headCell(170, L.NetSubnet())
+				headCell(110, L.CtrContainers())
+			})
+			for _, n := range p.networks {
+				ui.ButtonBase().Label(n.Name).OnClick(func() { p.nsel.Set(n.Name) }).Style(tableRow, s.Dynamic(func() s.Attr {
+					if p.nsel.Get() == n.Name {
+						return s.Background(colAccentTint)
 					}
-				})
-			case 1:
-				ui.Text(c, n.Driver)
-			case 2:
-				if len(n.IPAM.Config) > 0 {
-					ui.Text(c, n.IPAM.Config[0].Subnet)
-				}
-			case 3:
-				ui.Text(c, itoa(len(n.Containers)))
-			}
-		}).Grow(1)
-	})
-	if p.nsel >= 0 && p.nsel < len(p.networks) && !p.networks[p.nsel].Builtin() {
-		n := p.networks[p.nsel]
-		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, n.Name).Bold().Grow(1)
-			if dangerButton(c, L.NetRemove()).Clicked() {
-				a.ask(L.NetRemoveTitle(n.Name), L.NetRemoveMessage(), L.NetRemove(), func(bool) {
-					a.wslcJob(L.NetRemove()+" "+n.Name, "wslc.network.remove", func(ctx context.Context) error { return a.wc().RemoveNetworks(ctx, n.Name) })
+					return s.Of()
+				})).Children(func() {
+					ui.Row().Style(rowGap, grow, s.Gap(10)).Children(func() {
+						tile(tileNeutral, tileSmall, iconNetwork, "")
+						ui.Text(n.Name).Style(textBold, oneLine)
+						if n.Builtin() {
+							pill(L.NetBuiltin(), toneNeutral)
+						}
+					})
+					cell(110, func() { small(n.Driver) })
+					cell(170, func() {
+						if len(n.IPAM.Config) > 0 {
+							ui.Text(n.IPAM.Config[0].Subnet).Style(mono, textMuted)
+						}
+					})
+					cell(110, func() { small(itoa(len(n.Containers))) })
 				})
 			}
 		})
-	}
+		for _, n := range p.networks {
+			if n.Name != p.nsel.Get() || n.Builtin() {
+				continue
+			}
+			ui.Row().Style(rowGap, fill).Children(func() {
+				ui.Text(n.Name).Style(textBold, grow)
+				ui.Button(L.NetRemove()).Style(dangerBtn).OnClick(func() {
+					a.ask(L.NetRemoveTitle(n.Name), L.NetRemoveMessage(), L.NetRemove(), func(bool) {
+						a.wslcJob(L.NetRemove()+" "+n.Name, "wslc.network.remove", func(ctx context.Context) error { return a.wc().RemoveNetworks(ctx, n.Name) })
+					})
+				})
+			})
+		}
+	})
 }

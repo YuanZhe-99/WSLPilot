@@ -5,11 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/YuanZhe-99/WSLPilot/internal/backup"
@@ -27,28 +28,68 @@ type volumesPage struct {
 	loaded, loading bool
 	err             error
 	list            []wslc.Volume
-	users           map[string][]string // volume → container names
-	sizes           map[string]int64    // vhd volume → VHDX file size
-	ls              ui.ListState
-	sel             int
-	// focus is a volume to select once the list loads (from the Compose page).
-	focus string
+	users           map[string][]volUse // volume → the containers mounting it
+	sizes           map[string]int64    // vhd volume → its VHDX file's size
 
-	dlg string
-	in  volInput
-	// imp is the inline import panel; impSize is the size of the file
-	// impSizeOf names, read off the view.
-	imp       volInput
+	// sel is the chosen volume's name.
+	sel *ui.Signal[string]
+
+	// dlg is the open dialog: create or export; importing opens the
+	// import drawer.
+	dlg       string
+	open      *ui.Signal[bool]
+	importing *ui.Signal[bool]
+	in        volInput
+	// impSize is the size of the archive impSizeOf names.
 	impSize   int64
 	impSizeOf string
 }
 
-// volInput holds the volume dialog fields.
+// volUse is a container mounting a volume, and where.
+type volUse struct{ container, target string }
+
+// volInput holds the volume dialogs' fields.
 type volInput struct {
-	name, driver, size, file, target string
-	newVolume, replace, check        bool
+	name, driver, size, file, target *ui.Signal[string]
+	// into is 0 for a new volume, 1 to replace an existing one's contents.
+	into  *ui.Signal[int]
+	check *ui.Signal[bool]
 }
 
+// init makes the page's signals.
+func (p *volumesPage) init() {
+	p.sel, p.open, p.importing = ui.NewSignal(""), ui.NewSignal(false), ui.NewSignal(false)
+	str := func() *ui.Signal[string] { return ui.NewSignal("") }
+	p.in = volInput{name: str(), driver: ui.NewSignal("guest"), size: str(), file: str(), target: str(), into: ui.NewSignal(0), check: ui.NewSignal(true)}
+}
+
+// resetInput empties the fields for a new dialog.
+func (p *volumesPage) resetInput(name string) {
+	in := &p.in
+	in.name.Set(name)
+	in.driver.Set("guest")
+	in.size.Set("")
+	in.file.Set("")
+	in.target.Set("")
+	in.into.Set(0)
+	in.check.Set(true)
+}
+
+// openVolDialog opens the create or export dialog.
+func (a *App) openVolDialog(dlg, name string) {
+	a.vol.resetInput(name)
+	a.vol.dlg = dlg
+	a.vol.open.Set(true)
+}
+
+// openImport opens the Import TAR drawer.
+func (a *App) openImport() {
+	a.vol.resetInput("")
+	a.show(PageVolumes)
+	a.vol.importing.Set(true)
+}
+
+// loadVolumes reads the volumes, who mounts them and their sizes.
 func (a *App) loadVolumes() {
 	p := &a.vol
 	if p.loading {
@@ -57,7 +98,7 @@ func (a *App) loadVolumes() {
 	p.loading = true
 	a.async(func(ctx context.Context) func() {
 		vs, err := a.k.WSLc.Volumes(ctx)
-		users := map[string][]string{}
+		users := map[string][]volUse{}
 		if cs, cerr := a.k.WSLc.ContainersDetailed(ctx); cerr == nil {
 			for _, c := range cs {
 				if c.Labels[volume.HelperLabel] == "1" {
@@ -65,7 +106,7 @@ func (a *App) loadVolumes() {
 				}
 				for _, m := range c.Mounts {
 					if m.Type == "volume" {
-						users[m.Name] = append(users[m.Name], c.DisplayName())
+						users[m.Name] = append(users[m.Name], volUse{c.DisplayName(), m.Destination})
 					}
 				}
 			}
@@ -78,79 +119,43 @@ func (a *App) loadVolumes() {
 				}
 			}
 		}
+		sort.Slice(vs, func(i, j int) bool { return vs[i].Name < vs[j].Name })
 		return func() {
 			p.loading, p.loaded, p.err, p.list, p.users, p.sizes = false, true, err, vs, users, sizes
-			if p.focus != "" {
-				for i, v := range vs {
-					if v.Name == p.focus {
-						p.sel = i
-					}
-				}
-				p.focus = ""
+			if p.sel.Peek() == "" && len(vs) > 0 {
+				p.sel.Set(vs[0].Name)
 			}
 		}
 	})
 }
 
-// volumesView draws the Volumes page as the design: the table with the
-// chosen volume's actions under it, and the TAR import beside it.
-func (a *App) volumesView(c *ui.Context) {
-	p := &a.vol
-	if !p.loaded && !p.loading {
-		a.loadVolumes()
-	}
-	if !a.cmp.loaded && !a.cmp.loading && a.k.Compose != nil {
-		a.loadProjects()
-	}
-	a.head(c, paneHead{icon: iconDatabase, title: L.NavVolumes(), sub: L.VolSubtitle(), actions: func() {
-		iconButtonAction(c, "refresh", iconRefresh, L.Refresh(), a.loadVolumes)
-		unused := a.unusedVolumes()
-		if ui.Button(c.Key("prune"), L.VolRemoveUnused()).Disabled(len(unused) == 0).Clicked() {
-			a.removeVolumes(unused)
+// find returns a volume by name.
+func (p *volumesPage) find(name string) (wslc.Volume, bool) {
+	for _, v := range p.list {
+		if v.Name == name {
+			return v, true
 		}
-		if ui.PrimaryButton(c.Key("new"), L.VolNew()).Clicked() {
-			p.in, p.dlg = volInput{driver: "guest"}, "create"
-		}
-	}})
-	if a.report != nil && !a.report.HasWSLc() {
-		body(c, func() { emptyState(c, iconDatabase, L.DashNotFound(), L.DashWSLcHint(), nil) })
-		return
 	}
-	ui.Row(c.Key("vol")).Grow(1).FillWidth().MinHeight(0).Padding(4, panePadX, panePadX, panePadX).Gap(18).AlignItems(ui.Start).Children(func() {
-		ui.Column(c.Key("vol-left")).Grow(1).MinWidth(0).Gap(12).Children(func() {
-			if p.err != nil {
-				callout(c, "err", toneBad, iconAlert, friendlyError(p.err), nil)
-			}
-			if p.loaded && len(p.list) == 0 {
-				card(c, "", func() { emptyState(c, iconDatabase, L.VolNone(), L.VolHelp(), nil) })
-				return
-			}
-			tableBox(c, "vols", false, func() {
-				cols := []ui.TableColumn{{Title: L.ColName()}, {Title: L.NetDriver(), Width: 80}, {Title: L.VolSize(), Width: 90}, {Title: L.VolUsedBy()}}
-				ui.Table(c, &p.ls, cols, len(p.list), func(row, col int) {
-					v := p.list[row]
-					switch col {
-					case 0:
-						ui.Text(c, v.Name).FontWeight(600).SingleLine()
-					case 1:
-						ui.Text(c, v.Driver)
-					case 2:
-						if n := p.sizes[v.Name]; n > 0 {
-							ui.Text(c, jobs.FormatBytes(n))
-						} else {
-							ui.Text(c, "—")
-						}
-					case 3:
-						a.volumeUsers(c, v, row == p.sel)
-					}
-				}).FillWidth().Height(min(float32(len(p.list)+1)*44+8, 420))
-				ui.Box(c).Height(1).FillWidth().Background(c.Theme().Border)
-				ui.Column(c).FillWidth().Gap(8).Padding(12).Children(func() { a.volumeActions(c) })
-			})
-		})
-		ui.Column(c.Key("vol-import")).Width(450).Shrink(0).Children(func() { a.importCard(c) })
-	})
-	a.volumeDialogs(c)
+	return wslc.Volume{}, false
+}
+
+// total is the volumes' summed size.
+func (p *volumesPage) total() int64 {
+	var n int64
+	for _, v := range p.sizes {
+		n += v
+	}
+	return n
+}
+
+// ownerProject is the added Compose project that owns a volume ("" when
+// none does).
+func (a *App) ownerProject(v wslc.Volume) string {
+	name := v.Labels[compose.LabelProject]
+	if name != "" && a.projectOwner()(name) {
+		return name
+	}
+	return ""
 }
 
 // unusedVolumes lists the volumes no container uses and no added Compose
@@ -160,55 +165,211 @@ func (a *App) unusedVolumes() []string {
 	p := &a.vol
 	var ns []string
 	for _, v := range p.list {
-		if len(p.users[v.Name]) == 0 && a.projectIndex(v.Labels[compose.LabelProject]) < 0 {
+		if len(p.users[v.Name]) == 0 && a.ownerProject(v) == "" {
 			ns = append(ns, v.Name)
 		}
 	}
 	return ns
 }
 
-// volumeActions are the chosen volume's buttons under the table.
-func (a *App) volumeActions(c *ui.Context) {
+// volumesView is the Volumes page: the volumes grouped by project with
+// the chosen one beside them, and the Import TAR drawer.
+func (a *App) volumesView() {
 	p := &a.vol
-	has := p.sel >= 0 && p.sel < len(p.list)
-	var v wslc.Volume
-	if has {
-		v = p.list[p.sel]
+	if !p.loaded && !p.loading {
+		a.loadVolumes()
 	}
-	actions(c, func() {
-		if ui.Button(c.Key("export"), L.VolExport()).Disabled(!has).Clicked() {
-			p.in, p.dlg = volInput{name: v.Name}, "export"
-		}
-		if ui.Button(c.Key("backup"), L.VolBackUp()).Disabled(!has).Clicked() {
-			name := v.Name
-			a.startJob(L.WSLBackupNow()+" "+name, func(ctx context.Context, j *jobs.Job) error {
-				_, err := a.k.Backup.BackupVolume(ctx, name, &backup.RepoWriter{Dir: filepath.Join(a.backupDir(), "Repository")}, backupOptions())
-				return err
-			}, func() { a.bk.loaded = false; a.loadVolumes() })
-		}
-		if has && v.Driver == "vhd" && v.Status.HostPath != "" && ui.Button(c.Key("compact"), L.WSLCompact()).Clicked() {
-			a.compactVolume(v)
-		}
-		if dangerButton(c, L.VolDelete()).Disabled(!has).Clicked() {
-			a.removeVolumes([]string{v.Name})
-		}
+	if !a.cmp.loaded && !a.cmp.loading && a.k.Compose != nil {
+		a.loadProjects()
+	}
+	a.head(paneHead{title: L.NavVolumes(), sub: func() string {
+		a.rev.Get()
+		return L.VolSubtitleN(len(p.list), jobs.FormatBytes(p.total()))
+	}, actions: func() {
+		iconButton(iconRefresh, L.Refresh(), a.loadVolumes)
+		ui.Button(L.VolRemoveUnusedDots()).Disabled(func() bool { a.rev.Get(); return len(a.unusedVolumes()) == 0 }).
+			OnClick(func() { a.removeVolumes(a.unusedVolumes()) })
+		button(iconUpload, L.VolImportDots(), false, a.openImport)
+		button(iconPlus, L.VolNew(), true, func() { a.openVolDialog("create", "") })
+	}})
+	ui.Show(func() bool { a.rev.Get(); return a.report != nil && !a.report.HasWSLc() }, func() {
+		body(false, func() { emptyState(iconDatabase, L.DashNotFound(), L.DashWSLcHint(), nil) })
+	}, func() {
+		body(false, func() {
+			ui.Dynamic(func() {
+				a.rev.Get()
+				if p.err != nil {
+					callout(toneBad, iconAlert, friendlyError(p.err), nil)
+				}
+				if p.loaded && len(p.list) == 0 {
+					emptyState(iconDatabase, L.VolNone(), L.VolHelp(), func() {
+						button(iconUpload, L.VolImportDots(), false, a.openImport)
+					})
+					return
+				}
+				ui.Row().Style(fill, growY, s.MinHeight(0), s.Gap(sp5), s.Align(s.Stretch)).Children(func() {
+					ui.ScrollView().Style(s.Width(masterWidth+80), s.NoShrink(true)).Children(a.volumeTable)
+					ui.ScrollView().Style(grow, s.Gap(sp4)).Children(func() {
+						ui.DynamicOn(p.sel.Get, func(name string) {
+							if v, ok := p.find(name); ok {
+								a.volumeDetail(v)
+							}
+						})
+					})
+				})
+			})
+		})
 	})
-	if has {
-		if i := a.projectIndex(v.Labels[compose.LabelProject]); i >= 0 {
-			name := a.cmp.projects[i].Name
-			callout(c, "of-project", toneAccent, iconInfo, L.VolOfProject(name), func() {
-				if ui.Button(c.Key("backup-project"), L.CmpBackUp()).Clicked() {
-					a.openProject(i)
-					a.cmp.in, a.cmp.dlg = composeInput{}, "backup"
+	a.volumeDialogs()
+	a.importDrawer()
+}
+
+// volumeTable is the volumes, grouped by their Compose project, then the
+// others, then those not in use.
+func (a *App) volumeTable() {
+	p := &a.vol
+	groups := map[string][]wslc.Volume{}
+	var names []string
+	const unused, others = "\x00unused", "\x00others"
+	for _, v := range p.list {
+		g := v.Labels[compose.LabelProject]
+		switch {
+		case g != "":
+		case len(p.users[v.Name]) == 0:
+			g = unused
+		default:
+			g = others
+		}
+		if _, ok := groups[g]; !ok {
+			names = append(names, g)
+		}
+		groups[g] = append(groups[g], v)
+	}
+	sort.Slice(names, func(i, j int) bool {
+		rank := func(n string) int {
+			switch n {
+			case others:
+				return 1
+			case unused:
+				return 2
+			}
+			return 0
+		}
+		if rank(names[i]) != rank(names[j]) {
+			return rank(names[i]) < rank(names[j])
+		}
+		return names[i] < names[j]
+	})
+	ui.Column().Style(tableBox).Children(func() {
+		ui.Row().Style(tableHead).Children(func() {
+			headCell(0, L.ColName())
+			headCell(56, L.NetDriver())
+			headCell(72, L.VolSize())
+		})
+		for _, g := range names {
+			ui.Row().Style(groupHead).Children(func() {
+				switch g {
+				case unused:
+					ui.Text(L.VolNotInUse()).Style(eyebrow)
+				case others:
+					ui.Text(L.CtrOther()).Style(eyebrow)
+				default:
+					ui.Icon(iconLayers).Style(sq(13), s.TextColor(colMuted))
+					ui.Text(g).Style(textBold, s.FontSize(sizeSmall))
 				}
 			})
+			for _, v := range groups[g] {
+				ui.ButtonBase().Label(v.Name).OnClick(func() { p.sel.Set(v.Name) }).Style(tableRow, s.Dynamic(func() s.Attr {
+					if p.sel.Get() == v.Name {
+						return s.Of(s.Background(colAccentTint), s.Hover(s.Background(colAccentTint)))
+					}
+					return s.Of()
+				})).Children(func() {
+					ui.Row().Style(rowGap, grow, s.Gap(10)).Children(func() {
+						ui.Icon(iconDatabase).Style(sq(16), s.TextColor(colMuted))
+						ui.Text(v.Name).Style(textBold, oneLine)
+					})
+					cell(56, func() { small(v.Driver) })
+					cell(72, func() { small(sizeText(p.sizes[v.Name], p.sizes[v.Name] > 0)) })
+				})
+			}
 		}
+	})
+}
+
+// volumeLine is the line under a volume's name: kind, size and owner.
+func (a *App) volumeLine(v wslc.Volume) string {
+	kind := L.VolGuest()
+	if v.Driver == "vhd" {
+		kind = L.VolVHD()
 	}
-	if !has {
-		small(c, L.VolPickHint())
-	} else if v.Status.HostPath != "" {
-		small(c, v.Status.HostPath).Selectable()
+	parts := []string{kind, sizeText(a.vol.sizes[v.Name], a.vol.sizes[v.Name] > 0)}
+	if pr := a.ownerProject(v); pr != "" {
+		parts = append(parts, L.VolKeptBy(pr))
 	}
+	return strings.Join(parts, " · ")
+}
+
+// volumeDetail is the chosen volume: hero with its commands, the
+// ownership callout, who uses it, details and its backups.
+func (a *App) volumeDetail(v wslc.Volume) {
+	project := a.ownerProject(v)
+	hero(func() { tile(tileNeutral, tileLarge, iconDatabase, "") }, v.Name, nil, a.volumeLine(v), func() {
+		button(iconDownload, L.VolExportDots(), false, func() { a.openVolDialog("export", v.Name) })
+		moreButton(func(m *ui.Menu) {
+			m.Item(L.VolBackUp()).OnClick(func() { a.backupVolumeNow(v.Name) })
+			if v.Driver == "vhd" && v.Status.HostPath != "" {
+				m.Item(L.WSLCompact()).OnClick(func() { a.compactVolume(v) })
+			}
+			m.Item(L.VolReplaceDots()).OnClick(func() {
+				a.openImport()
+				a.vol.in.into.Set(1)
+				a.vol.in.target.Set(v.Name)
+			})
+			m.Separator()
+			m.Item(L.VolDelete()).Danger().OnClick(func() { a.removeVolumes([]string{v.Name}) })
+		})
+		if project != "" {
+			button(iconArchive, L.CmpBackUpProjectDots(), true, func() {
+				a.openProject(project)
+				a.openComposeDialog("backup")
+			})
+		} else {
+			button(iconArchive, L.VolBackUp(), true, func() { a.backupVolumeNow(v.Name) })
+		}
+	})
+	if project != "" {
+		callout(toneAccent, iconInfo, L.VolOfProject(project), func() {
+			link(L.CtrOpenProject(), func() { a.openProject(project) })
+		})
+	} else if v.Labels[compose.LabelProject] != "" {
+		callout(toneNeutral, iconInfo, L.VolProject(v.Labels[compose.LabelProject])+" · "+L.VolProjectNotAdded(), nil)
+	}
+	card(L.VolUsedBy(), nil, func() {
+		us := a.vol.users[v.Name]
+		if len(us) == 0 {
+			small(L.VolNoUsers())
+		}
+		for _, u := range us {
+			ui.Row().Style(rowGap, fill, s.Gap(10)).Children(func() {
+				tile(tileContainer, 24, iconBox, "")
+				ui.Text(u.container).Style(textBold, grow, oneLine)
+				ui.Text(u.target).Style(mono, textMuted)
+			})
+		}
+	})
+	card(L.CtrDetails(), nil, func() {
+		kvText(L.NetDriver(), v.Driver)
+		if v.CreatedAt != "" {
+			kvText(L.CtrCreated(), v.CreatedAt)
+		}
+		if v.Status.HostPath != "" {
+			kv(L.VolDisk(), func() { ui.Text(v.Status.HostPath).Style(mono, s.FontSize(sizeSmall)).Selectable() })
+		}
+	})
+	card(L.WSLTabBackups(), nil, func() {
+		a.sourceBackups(backup.SourceVolume, v.Name, func() { a.backupVolumeNow(v.Name) })
+	})
 }
 
 // removeVolumes confirms and removes volumes, backing each up first unless
@@ -235,7 +396,7 @@ func (a *App) removeVolumes(names []string) {
 				}
 			}
 			return nil
-		}, func() { a.vol.sel = -1; a.loadVolumes() })
+		}, func() { a.vol.sel.Set(""); a.loadVolumes() })
 	})
 }
 
@@ -260,147 +421,171 @@ func (a *App) compactVolume(v wslc.Volume) {
 	})
 }
 
-// importCard is the inline "Import a TAR archive" panel.
-func (a *App) importCard(c *ui.Context) {
+// volumeDialogs is the create or export dialog.
+func (a *App) volumeDialogs() {
 	p := &a.vol
-	in := &p.imp
-	t := c.Theme()
-	card(c, L.VolImportTitle(), func() {
-		ui.Text(c, L.VolArchive()).FontWeight(600)
-		ui.Row(c).FillWidth().Gap(8).Children(func() {
-			ui.TextInput(c.Key("imp-file"), &in.file).Label(L.VolArchive()).Placeholder(L.VolTarFile()).Grow(1)
-			if ui.Button(c.Key("imp-browse"), L.Browse()).Clicked() {
-				go func() {
-					ps := a.host.PickFiles(L.VolArchive(), false, "tar", "gz", "tgz", "zst")
-					if len(ps) > 0 {
-						a.update(func() { in.file = ps[0] })
+	in := &p.in
+	closeIt := func() { p.open.Set(false) }
+	ui.Dialog(p.open, func(panel ui.Element) {
+		switch p.dlg {
+		case "create":
+			dialogFrame(panel, L.VolCreate(), "", func() { volumeFields(in) }, closeIt, L.VolCreate(), func() bool { return volumeInputOK(in) }, func() {
+				closeIt()
+				name, driver, size := strings.TrimSpace(in.name.Peek()), in.driver.Peek(), in.size.Peek()
+				a.startJob(L.VolCreate()+" "+name, func(ctx context.Context, j *jobs.Job) error {
+					opts := map[string]string{}
+					if driver == "vhd" {
+						opts["SizeBytes"] = strconv.FormatInt(parseSize(size), 10)
 					}
-				}()
-			}
-		})
-		if p.impSize > 0 && p.impSizeOf == in.file {
-			small(c, L.VolArchiveSize(jobs.FormatBytes(p.impSize)))
-		} else if in.file != "" && p.impSizeOf != in.file {
-			file := in.file
-			p.impSizeOf, p.impSize = file, 0
-			go func() {
-				if st, err := os.Stat(file); err == nil {
-					a.update(func() {
-						if p.impSizeOf == file {
-							p.impSize = st.Size()
-						}
-					})
-				}
-			}()
-		}
-		ui.Text(c, L.VolTarget()).FontWeight(600)
-		ui.RadioGroup(c.Key("imp-into"), func() {
-			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-				ui.Radio(c.Key("imp-new"), &in.newVolume, true, L.VolIntoNew())
-				if in.newVolume {
-					ui.TextInput(c.Key("imp-name"), &in.name).Label(L.ColName()).Placeholder(L.ColName()).Width(170)
-				}
+					return a.k.WSLc.CreateVolume(ctx, name, driver, opts, nil)
+				}, a.loadVolumes)
 			})
-			ui.Radio(c.Key("imp-over"), &in.newVolume, false, L.VolIntoExisting()).Disabled(len(p.list) == 0)
-		})
-		if in.newVolume {
-			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-				small(c, L.NetDriver())
-				ui.Select(c.Key("imp-driver"), &in.driver, []string{"guest", "vhd"}).Label(L.NetDriver()).Width(110)
-				if in.driver == "vhd" {
-					ui.TextInput(c.Key("imp-size"), &in.size).Placeholder("10GB").Label(L.VolSize()).Width(110)
-				}
+		case "export":
+			name := in.name.Peek()
+			dialogFrame(panel, L.VolExport()+" "+name, L.VolExportHelp(), func() {
+				a.pathField(L.WSLExportTo(), in.file, false)
+			}, closeIt, L.VolExport(), func() bool { return in.file.Get() != "" }, func() {
+				closeIt()
+				file := in.file.Peek()
+				a.startJob(L.VolExport()+" "+name, func(ctx context.Context, j *jobs.Job) error {
+					f, err := os.Create(file)
+					if err != nil {
+						return err
+					}
+					st, err := a.k.Volumes.Export(ctx, name, &jobs.ProgressWriter{Job: j, Writer: f, Step: L.VolExport()})
+					if cerr := f.Close(); err == nil {
+						err = cerr
+					}
+					if err != nil {
+						os.Remove(file)
+						return err
+					}
+					j.Logf(L.VolEntries(int(st.Entries), jobs.FormatBytes(st.Bytes)))
+					return nil
+				}, nil)
 			})
-		} else {
-			names := make([]string, len(p.list))
-			for i, v := range p.list {
-				names[i] = v.Name
-			}
-			ui.Select(c.Key("imp-target"), &in.target, names).Label(L.VolTarget()).FillWidth()
-			ui.Text(c, L.VolReplaceWarning()).FontSize(13).TextColor(t.Warning)
 		}
-		ui.Column(c).FillWidth().Gap(4).Padding(12).Radius(8).Background(t.Accent.Alpha(0.06)).Children(func() {
-			ui.Text(c, L.VolKeptTitle()).FontSize(13).Bold()
-			ui.Text(c, L.VolKept()).FontSize(13)
-			small(c, L.VolImportHelp())
+	})
+}
+
+// importDrawer is "Import a TAR archive", a panel at the window's right
+// edge: the archive, where it goes, what is kept and the entry check.
+func (a *App) importDrawer() {
+	p := &a.vol
+	in := &p.in
+	ui.DialogBase(p.importing, func(back, panel ui.Element) {
+		back.Style(s.Background(colScrim), s.Direction(s.Horizontal), s.Align(s.Stretch), s.Justify(s.End))
+		panel.Style(s.Width(drawerWidth), s.Height(s.Fill), s.Background(colPane), s.Padding(sp5), s.Gap(sp4),
+			s.Shadow(s.BoxShadow{X: -8, Blur: 32, Color: colShadow}))
+		closeIt := func() { p.importing.Set(false) }
+		ui.Row().Style(rowGap, fill).Children(func() {
+			ui.Text(L.VolImportTitle()).Style(s.FontSize(18), s.FontWeight(650), grow)
+			iconButton(iconClose, L.Close(), closeIt)
 		})
-		ui.Checkbox(c.Key("imp-check"), &in.check, L.VolCheckAfter())
-		ui.Row(c).FillWidth().Gap(8).Justify(ui.End).Children(func() {
-			if ui.Button(c.Key("imp-cancel"), L.Cancel()).Disabled(in.file == "").Clicked() {
-				p.imp = volInput{newVolume: true, driver: "guest", check: true}
-			}
-			ok := in.file != "" && ((in.newVolume && volumeInputOK(*in)) || (!in.newVolume && in.target != ""))
-			if ui.PrimaryButton(c.Key("imp-go"), L.VolImportGo()).Disabled(!ok).Clicked() {
-				job := *in
-				if job.newVolume {
-					job.target = ""
+		ui.ScrollView().Style(fill, growY, s.Gap(sp4)).Children(func() {
+			ui.Column().Style(fill, s.Gap(sp2), s.Padding(sp5, sp4), s.Radius(radiusCard), s.BorderWidth(1), s.BorderColor(colBorder),
+				s.Background(colInset), s.Align(s.Center)).Children(func() {
+				ui.Icon(iconUpload).Style(sq(24), s.TextColor(colMuted))
+				ui.Text(func() string {
+					if f := in.file.Get(); f != "" {
+						return f
+					}
+					return L.VolPickArchive()
+				}).Style(s.TextAlign(s.Center), s.FontSize(sizeSmall))
+				ui.Text(func() string {
+					a.rev.Get()
+					if p.impSize > 0 && p.impSizeOf == in.file.Get() {
+						return L.VolArchiveSize(jobs.FormatBytes(p.impSize))
+					}
+					return ""
+				}).Style(textSmall)
+				a.browse(L.VolArchive(), in.file, false, "tar", "gz", "tgz", "zst")
+			})
+			ui.Watch(in.file.Get, func(file, _ string) { a.statArchive(file) })
+			field(L.VolTarget(), func() {
+				ui.RadioGroup(func() {
+					ui.Radio(in.into, 0, L.VolIntoNew())
+					ui.Radio(in.into, 1, L.VolIntoExisting()).Disabled(func() bool { a.rev.Get(); return len(p.list) == 0 })
+				})
+			})
+			ui.DynamicOn(in.into.Get, func(into int) {
+				if into == 0 {
+					volumeFields(in)
+					return
+				}
+				ui.Dynamic(func() {
+					a.rev.Get()
+					names := make([]string, len(p.list))
+					for i, v := range p.list {
+						names[i] = v.Name
+					}
+					field(L.VolTarget(), func() { ui.Select(in.target, names).Label(L.VolTarget()).Style(fill) })
+				})
+				callout(toneWarn, iconAlert, L.VolReplaceWarning(), nil)
+			})
+			ui.Column().Style(fill, s.Gap(4), s.Padding(sp3), s.Radius(radiusCard), s.Background(colAccentTint)).Children(func() {
+				ui.Text(L.VolKeptTitle()).Style(textBold, s.FontSize(sizeSmall))
+				ui.Text(L.VolKept()).Style(s.FontSize(sizeSmall))
+				small(L.VolImportHelp())
+			})
+			ui.Checkbox(in.check, L.VolCheckAfter())
+		})
+		ui.Row().Style(fill, s.Gap(sp2), s.Justify(s.End)).Children(func() {
+			ui.Button(L.Cancel()).OnClick(closeIt)
+			ui.PrimaryButton(L.VolImportGo()).Disabled(func() bool {
+				if in.file.Get() == "" {
+					return true
+				}
+				if in.into.Get() == 0 {
+					return !volumeInputOK(in)
+				}
+				return in.target.Get() == ""
+			}).OnClick(func() {
+				closeIt()
+				job := importJob{file: in.file.Peek(), check: in.check.Peek()}
+				if in.into.Peek() == 0 {
+					job.name, job.driver, job.size = strings.TrimSpace(in.name.Peek()), in.driver.Peek(), parseSize(in.size.Peek())
 				} else {
-					job.replace = true
+					job.target = in.target.Peek()
 				}
 				a.importVolume(job)
-				p.imp = volInput{newVolume: true, driver: "guest", check: true}
-			}
+			})
 		})
 	})
 }
 
-func (a *App) volumeDialogs(c *ui.Context) {
+// statArchive reads the chosen archive's size off the UI thread.
+func (a *App) statArchive(file string) {
 	p := &a.vol
-	if p.dlg == "" {
+	p.impSizeOf, p.impSize = file, 0
+	if file == "" {
 		return
 	}
-	open := true
-	ui.Modal(c, &open, func() {
-		ui.Column(c).Width(dialogWidth).Gap(gap).Children(func() {
-			switch p.dlg {
-			case "create":
-				ui.Text(c, L.VolCreate()).FontSize(16).Bold()
-				volumeFields(c, &p.in)
-				dialogButtons(c, a, L.VolCreate(), volumeInputOK(p.in), func() {
-					in := p.in
-					a.startJob(L.VolCreate()+" "+in.name, func(ctx context.Context, j *jobs.Job) error {
-						opts := map[string]string{}
-						if in.driver == "vhd" {
-							opts["SizeBytes"] = strconv.FormatInt(parseSize(in.size), 10)
-						}
-						return a.k.WSLc.CreateVolume(ctx, in.name, in.driver, opts, nil)
-					}, a.loadVolumes)
-				})
-			case "export":
-				ui.Text(c, L.VolExport()+" "+p.in.name).FontSize(16).Bold()
-				muted(c, L.VolExportHelp())
-				pathField(c, a, L.WSLExportTo(), &p.in.file, false)
-				dialogButtons(c, a, L.VolExport(), p.in.file != "", func() {
-					in := p.in
-					a.startJob(L.VolExport()+" "+in.name, func(ctx context.Context, j *jobs.Job) error {
-						f, err := os.Create(in.file)
-						if err != nil {
-							return err
-						}
-						st, err := a.k.Volumes.Export(ctx, in.name, &jobs.ProgressWriter{Job: j, Writer: f, Step: L.VolExport()})
-						if cerr := f.Close(); err == nil {
-							err = cerr
-						}
-						if err != nil {
-							os.Remove(in.file)
-							return err
-						}
-						j.Logf(L.VolEntries(int(st.Entries), jobs.FormatBytes(st.Bytes)))
-						return nil
-					}, nil)
-				})
+	a.async(func(ctx context.Context) func() {
+		st, err := os.Stat(file)
+		return func() {
+			if err == nil && p.impSizeOf == file {
+				p.impSize = st.Size()
 			}
-		})
+		}
 	})
-	if !open {
-		p.dlg = ""
-	}
+}
+
+// importJob is what an import does: into a new volume (name, driver,
+// size) or over target's contents.
+type importJob struct {
+	file, name, driver, target string
+	size                       int64
+	check                      bool
 }
 
 // importVolume runs a TAR import, with a safety backup before replacing.
-func (a *App) importVolume(in volInput) {
-	title := L.VolImport() + " " + in.name
-	a.startJob(title, func(ctx context.Context, j *jobs.Job) error {
+func (a *App) importVolume(in importJob) {
+	name := in.target
+	if name == "" {
+		name = in.name
+	}
+	a.startJob(L.VolImport()+" "+name, func(ctx context.Context, j *jobs.Job) error {
 		f, err := os.Open(in.file)
 		if err != nil {
 			return err
@@ -411,10 +596,10 @@ func (a *App) importVolume(in volInput) {
 			size = st.Size()
 		}
 		o := volume.ImportOptions{Labels: map[string]string{}}
-		name := in.target
-		if name == "" {
-			name, o.Create, o.Driver, o.Size = in.name, true, in.driver, parseSize(in.size)
-		} else if in.replace {
+		replace := in.target != ""
+		if !replace {
+			o.Create, o.Driver, o.Size = true, in.driver, in.size
+		} else {
 			j.SetProgress(-1, L.JobBackingUp())
 			if _, err := a.k.Backup.BackupVolume(ctx, name, a.safetyWriter(), backupOptions()); err != nil {
 				return fmt.Errorf("%s: %w", L.JobBackupFailedStop(), err)
@@ -422,7 +607,7 @@ func (a *App) importVolume(in volInput) {
 			o.Replace = true
 		}
 		st, found, err := a.k.Volumes.Import(ctx, name, &jobs.ProgressReader{Job: j, Reader: f, Total: size, Step: L.VolImport()}, o)
-		if in.replace {
+		if replace {
 			a.k.Jobs.Audit("wslc.volume.replace", name, in.file, err)
 		}
 		if err != nil {
@@ -437,96 +622,42 @@ func (a *App) importVolume(in volInput) {
 	}, a.loadVolumes)
 }
 
-// volumeFields are the name/driver/size inputs.
-func volumeFields(c *ui.Context, in *volInput) {
-	ui.Form(c, func() {
-		ui.Field(c, L.ColName(), func() { ui.TextInput(c, &in.name).Label(L.ColName()) })
-		ui.Field(c, L.NetDriver(), func() { ui.Select(c, &in.driver, []string{"guest", "vhd"}).Label(L.NetDriver()) }).Description(L.VolDriverHelp())
-		if in.driver == "vhd" {
-			ui.Field(c, L.VolSize(), func() { ui.TextInput(c, &in.size).Placeholder("10GB").Label(L.VolSize()) })
-		}
+// volumeFields are the name, driver and size inputs.
+func volumeFields(in *volInput) {
+	field(L.ColName(), func() { ui.TextInput(in.name).Label(L.ColName()).Style(fill) })
+	field(L.NetDriver(), func() {
+		ui.Select(in.driver, []string{"guest", "vhd"}).Label(L.NetDriver()).Style(s.Width(160))
+		small(L.VolDriverHelp())
+	})
+	ui.Show(func() bool { return in.driver.Get() == "vhd" }, func() {
+		field(L.VolSize(), func() { ui.TextInput(in.size).Placeholder("10GB").Label(L.VolSize()).Style(s.Width(160)) })
 	})
 }
 
-func volumeInputOK(in volInput) bool {
-	if strings.TrimSpace(in.name) == "" {
+// volumeInputOK reports whether the name (and a vhd's size) is filled.
+func volumeInputOK(in *volInput) bool {
+	if strings.TrimSpace(in.name.Get()) == "" {
 		return false
 	}
-	return in.driver != "vhd" || parseSize(in.size) > 0
+	return in.driver.Get() != "vhd" || parseSize(in.size.Get()) > 0
 }
 
 // parseSize reads "10GB", "512M" or bytes (binary units, as wslc).
-func parseSize(s string) int64 {
-	s = strings.ToUpper(strings.TrimSpace(s))
+func parseSize(v string) int64 {
+	v = strings.ToUpper(strings.TrimSpace(v))
 	mult := int64(1)
 	for _, u := range []struct {
 		suf string
 		m   int64
 	}{{"TB", 1 << 40}, {"GB", 1 << 30}, {"MB", 1 << 20}, {"KB", 1 << 10}, {"T", 1 << 40}, {"G", 1 << 30}, {"M", 1 << 20}, {"K", 1 << 10}, {"B", 1}} {
-		if strings.HasSuffix(s, u.suf) {
-			s, mult = strings.TrimSpace(strings.TrimSuffix(s, u.suf)), u.m
+		if strings.HasSuffix(v, u.suf) {
+			v, mult = strings.TrimSpace(strings.TrimSuffix(v, u.suf)), u.m
 			break
 		}
 	}
-	n, err := strconv.ParseInt(s, 10, 64)
+	n, err := strconv.ParseInt(v, 10, 64)
 	if err != nil || n <= 0 {
 		return 0
 	}
 	return n * mult
-}
-
-// projectIndex is the index of the added Compose project named name, or -1.
-func (a *App) projectIndex(name string) int {
-	if name == "" {
-		return -1
-	}
-	for i, pr := range a.cmp.projects {
-		if pr.Name == name {
-			return i
-		}
-	}
-	return -1
-}
-
-// openProject shows a Compose project's page.
-func (a *App) openProject(i int) {
-	a.page = PageCompose
-	a.cmp.sel = i
-}
-
-// volumeUsers is the Used by cell: the owning Compose project (a link to
-// it) and the containers mounting the volume.
-func (a *App) volumeUsers(c *ui.Context, v wslc.Volume, selected bool) {
-	t := c.Theme()
-	us := a.vol.users[v.Name]
-	project := v.Labels[compose.LabelProject]
-	if project == "" {
-		if len(us) > 0 {
-			ui.Text(c, strings.Join(us, ", ")).SingleLine()
-		} else {
-			ui.Text(c, L.VolNotInUse()).TextColor(t.TextMuted)
-		}
-		return
-	}
-	ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
-		i := a.projectIndex(project)
-		label := L.VolProject(project)
-		if i >= 0 {
-			link := ui.ButtonBase(c.Key("proj-" + v.Name)).Label(label)
-			link.Children(func() {
-				col := toneColor(t, selTone(toneAccent, selected))
-				ui.Text(c, label).TextColor(col).FontWeight(600).SingleLine()
-			})
-			if link.Clicked() {
-				a.openProject(i)
-			}
-		} else {
-			ui.Text(c, label+" · "+L.VolProjectNotAdded()).SingleLine()
-		}
-		rest := L.VolProjectStopped()
-		if len(us) > 0 {
-			rest = strings.Join(us, ", ")
-		}
-		ui.Text(c, "· "+rest).SingleLine().Shrink(1)
-	})
 }

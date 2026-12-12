@@ -1,5 +1,20 @@
 # Version history
 
+## 0.2.0
+
+Released 2026-12-11. Tested with MyGo v1.0.0-beta.11 on Windows 11 ARM64 (adapter fixtures of WSL 3.0.3.0;
+the window was checked on WSL 3.0.5.0, which is not yet in the tested list).
+
+- Interface 2.0 (`design/`, `gui.md`): every page follows one template (header with one primary
+  action, toolbar, body) and list pages are master and detail with object pages (tile, state, figures,
+  tabs). New: the command palette (Ctrl+K), a grouped sidebar with counts, the Dashboard's figures and
+  running-now card, containers grouped by Compose project, Compose service cards, the TAR import
+  drawer, the compact dialog with its steps, and the Backups version timeline with a restore card.
+- A command that fails without a message no longer shows its command line and exit code; the
+  message says the details are in Tasks.
+- MyGo v1.0.0-beta.11 (updated from v0.10.0): `internal/gui` is rewritten for the retained,
+  signal-based engine; a view test checks every page against MyGo's signal rules.
+
 ## 0.1.7
 
 Released 2026-11-27.

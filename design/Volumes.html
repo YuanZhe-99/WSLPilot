@@ -2,81 +2,129 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Volumes and TAR import</title>
+<title>Volumes</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
 <style>
 body{margin:0}
-a{color:#0B5CD5}a:hover{color:#08449E}
+a{color:#2457D6}a:hover{color:#1C46B0}
+.nv{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 10px;border-radius:6px;text-decoration:none;color:#17181C;font-size:14px}
+.nv:hover{background:#E3E7EE;color:#17181C}
+.nv.on{background:#FFFFFF;font-weight:600;box-shadow:inset 3px 0 0 #2457D6,0 1px 2px rgba(16,24,40,.08)}
+.ct{margin-left:auto;font-size:12px;color:#5B6170;font-weight:400}
+.sec{font-size:12px;font-weight:600;color:#5B6170;padding:14px 10px 4px}
+.wb{width:44px;height:36px;display:inline-flex;align-items:center;justify-content:center;color:#4A505E;border:0;background:transparent}
+.btn{min-height:32px;padding:0 14px;border-radius:6px;border:1px solid #DADEE5;background:#FFFFFF;color:#17181C;font:inherit;font-size:14px;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.btn.pri{background:#2457D6;border-color:#2457D6;color:#FFFFFF;font-weight:600}
+.tile{display:flex;flex-direction:column;gap:6px;padding:16px;border:1px solid #E3E6EB;border-radius:8px;background:#FFFFFF;text-decoration:none;color:#17181C}
+.tile:hover{border-color:#C9D3E6;color:#17181C}
+.vr{display:grid;grid-template-columns:minmax(0,1fr) 64px 70px;gap:10px;align-items:center;padding:10px 12px;border-radius:8px;text-decoration:none;color:#17181C;font-size:13px}
+.vr:hover{background:#F4F6F9;color:#17181C}
+.seg{min-height:28px;padding:0 10px;border:0;border-radius:4px;background:transparent;font:inherit;font-size:14px;display:inline-flex;align-items:center;gap:6px;color:#17181C}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:9px 0;border-top:1px solid #F0F2F5}
+.mono{font-family:'Cascadia Mono',Consolas,monospace;font-size:12px}
+.drv{font-size:11px;font-weight:600;color:#4A505E;background:#EEF0F3;border-radius:4px;padding:1px 6px}
 </style>
 </head>
 <body>
-<div style="font-family: 'Segoe UI Variable', 'Segoe UI', Inter, system-ui, sans-serif; color: #1B1B1F; background: #F6F7F9; min-height: 800px; display: flex; flex-wrap: wrap">
-<nav aria-label="Main" style="flex: 1 1 220px; max-width: 248px; background: #EEF1F6; border-right: 1px solid #E1E5EC; padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
-<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px">
-<img src="../resources/icon.png" alt="" style="width: 28px; height: 28px">
-<span style="font-size: 16px; font-weight: 600">WSLPilot</span>
+<div style="font-family: 'Segoe UI Variable Text', 'Segoe UI', Inter, system-ui, sans-serif; color: #17181C; background: #EEF1F5; min-height: 820px; display: flex; flex-wrap: wrap; padding: 0 8px 8px 0; box-sizing: border-box">
+
+<nav aria-label="Main" style="flex: 1 1 232px; max-width: 232px; padding: 14px 10px 10px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 2px 8px 12px"><img src="/_blob/5f9e6ebf7d1946ef22ac364ae2efc5a3" alt="" style="width: 26px; height: 26px"><span style="font-size: 15px; font-weight: 650">WSLPilot</span></div>
+<a href="#" style="display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 10px; margin-bottom: 8px; border-radius: 6px; background: #FFFFFF; border: 1px solid #DFE3EA; color: #5B6170; font-size: 13px; text-decoration: none"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Search or run<span style="margin-left: auto; font-size: 11px; border: 1px solid #DFE3EA; border-radius: 4px; padding: 0 5px">Ctrl K</span></a>
+<a class="nv" href="index.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Dashboard</a>
+<div class="sec">Workloads</div>
+<a class="nv" href="WSL.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg>WSL<span class="ct">3</span></a>
+<a class="nv" href="Containers.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Containers<span class="ct">3 / 5</span></a>
+<a class="nv" href="Compose.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Compose<span class="ct">2</span></a>
+<div class="sec">Data</div>
+<a class="nv on" href="Volumes.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Volumes<span class="ct">4</span></a>
+<a class="nv" href="Backups.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>Backups</a>
+<div class="sec">Tools</div>
+<a class="nv" href="#"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7l5 5-5 5M12 17h7"/></svg>Terminal</a>
+<a class="nv" href="#"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Tasks<span style="margin-left: auto; font-size: 11px; font-weight: 600; color: #FFFFFF; background: #2457D6; border-radius: 99px; padding: 1px 7px">1</span></a>
+<div style="flex-grow: 1; min-height: 16px"></div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px; font-size: 12px; color: #4A505E"><span style="width: 8px; height: 8px; border-radius: 50%; background: #1E7B3E"></span>WSL 3.0.3 · ready</div>
+<div style="display: flex; align-items: center; gap: 2px; padding: 0 2px">
+<a class="nv" href="Settings.html" style="flex: 1"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Settings</a>
+<a class="nv" href="DashboardDark.html" aria-label="Switch to dark appearance"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></a>
 </div>
-<a href="index.html" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Dashboard</a>
-<a href="WSL.html" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg>WSL</a>
-<a href="Containers.html" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Containers</a>
-<a href="Compose.html" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Compose</a>
-<a href="Volumes.html" aria-current="page" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; background: #DCE6F7; color: #0B4FB8; font-size: 14px; font-weight: 600"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Volumes</a>
-<a href="Backups.html" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>Backups</a>
-<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7l5 5-5 5M12 17h7"/></svg>Terminal</a>
-<div style="flex-grow: 1; min-height: 24px"></div>
-<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h6"/></svg>Tasks<span style="margin-left: auto; background: #0B5CD5; color: #FFFFFF; font-size: 12px; font-weight: 600; border-radius: 10px; padding: 1px 8px">1</span></a>
-<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Settings</a>
 </nav>
-<main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
-<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px">
-<div style="flex-grow: 1">
-<h1 style="margin: 0; font-size: 26px; font-weight: 600">Volumes</h1>
-<p style="margin: 4px 0 0; font-size: 14px; color: #596070">Native WSLc volumes keep Linux permissions intact, unlike Windows folders</p>
+
+<main style="flex: 999 1 560px; min-width: 0; margin-top: 8px; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 8px; box-shadow: 0 1px 3px rgba(16,24,40,.06); display: flex; flex-direction: column; position: relative; overflow: hidden">
+<header style="display: flex; align-items: center; gap: 10px; padding: 0 0 0 28px; min-height: 64px; flex-wrap: wrap">
+<div style="flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; padding: 10px 0">
+<h1 style="margin: 0; font-size: 22px; font-weight: 650">Volumes</h1>
+<p style="margin: 0; font-size: 13px; color: #5B6170">4 volumes, 3.9 GB · Linux owners and permissions stay intact</p>
 </div>
-<button type="button" style="min-height: 36px; padding: 0 14px; border-radius: 6px; border: 1px solid #D5DAE2; background: #FFFFFF; color: #1B1B1F; font: inherit; font-size: 14px">Remove unused…</button>
-<button type="button" style="min-height: 36px; padding: 0 16px; border-radius: 6px; border: 1px solid #0B5CD5; background: #0B5CD5; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600">New volume</button>
+<button type="button" class="btn">Remove unused…</button>
+<button type="button" class="btn" onclick="document.getElementById('importOpen').hidden=false"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg>Import TAR…</button>
+<button type="button" class="btn pri"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New volume</button>
+<div style="display: flex; align-self: flex-start; margin-left: 8px; border-left: 1px solid #EDEFF3"><button type="button" class="wb" aria-label="Minimize">—</button><button type="button" class="wb" aria-label="Maximize">▢</button><button type="button" class="wb" aria-label="Close">✕</button></div>
+</header>
+
+<div style="flex: 1; display: flex; flex-wrap: wrap; border-top: 1px solid #EDEFF3">
+<div role="list" aria-label="Volumes" style="flex: 1 1 330px; max-width: 360px; border-right: 1px solid #EDEFF3; padding: 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; background: #FBFCFD">
+<div style="display: grid; grid-template-columns: minmax(0,1fr) 64px 70px; gap: 10px; padding: 4px 12px 6px; font-size: 12px; font-weight: 600; color: #5B6170"><span>Name</span><span>Driver</span><span style="text-align: right">Size</span></div>
+<div style="padding: 8px 12px 2px; font-size: 12px; color: #5B6170">gitea</div>
+<a role="listitem" class="vr" href="#" style="background: #E8EEFC"><span style="display: flex; align-items: center; gap: 10px; min-width: 0"><span style="width: 26px; height: 26px; border-radius: 6px; background: #ECE8F7; color: #5B3FA8; display: inline-flex; align-items: center; justify-content: center; flex: none"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/></svg></span><b style="font-weight: 600">gitea-data</b></span><span><span class="drv" style="background: #FFFFFF">guest</span></span><span style="text-align: right; font-weight: 600">2.4 GB</span></a>
+<a role="listitem" class="vr" href="#"><span style="display: flex; align-items: center; gap: 10px; min-width: 0"><span style="width: 26px; height: 26px; border-radius: 6px; background: #ECE8F7; color: #5B3FA8; display: inline-flex; align-items: center; justify-content: center; flex: none"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/></svg></span><b style="font-weight: 600">gitea-db</b></span><span><span class="drv">vhd</span></span><span style="text-align: right; font-weight: 600">1.1 GB</span></a>
+<div style="padding: 10px 12px 2px; font-size: 12px; color: #5B6170">vocechat</div>
+<a role="listitem" class="vr" href="#"><span style="display: flex; align-items: center; gap: 10px; min-width: 0"><span style="width: 26px; height: 26px; border-radius: 6px; background: #ECE8F7; color: #5B3FA8; display: inline-flex; align-items: center; justify-content: center; flex: none"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/></svg></span><b style="font-weight: 600">vocechat-data</b></span><span><span class="drv">guest</span></span><span style="text-align: right; font-weight: 600">340 MB</span></a>
+<div style="padding: 10px 12px 2px; font-size: 12px; color: #5B6170">Not in use</div>
+<a role="listitem" class="vr" href="#"><span style="display: flex; align-items: center; gap: 10px; min-width: 0"><span style="width: 26px; height: 26px; border-radius: 6px; background: #F1F3F6; color: #5B6170; display: inline-flex; align-items: center; justify-content: center; flex: none"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/></svg></span><b style="font-weight: 600">scratch-vol</b></span><span><span class="drv">guest</span></span><span style="text-align: right; font-weight: 600">12 MB</span></a>
 </div>
-<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
-<section aria-label="Volumes" style="flex: 3 1 420px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; overflow-x: auto">
-<table style="width: 100%; border-collapse: collapse; font-size: 14px">
-<thead><tr style="text-align: left; color: #596070; font-size: 12px"><th style="padding: 12px 16px; font-weight: 600">Name</th><th style="padding: 12px 8px; font-weight: 600">Driver</th><th style="padding: 12px 8px; font-weight: 600">Size</th><th style="padding: 12px 16px 12px 8px; font-weight: 600">Used by</th></tr></thead>
-<tbody>
-<tr style="border-top: 1px solid #EDEFF3"><td style="padding: 12px 16px; font-weight: 600">pgdata</td><td style="padding: 12px 8px">guest</td><td style="padding: 12px 8px">1.8 GB</td><td style="padding: 12px 16px 12px 8px; color: #3D4555">blog-db-1 · running</td></tr>
-<tr style="border-top: 1px solid #EDEFF3"><td style="padding: 12px 16px; font-weight: 600">redis-data</td><td style="padding: 12px 8px">guest</td><td style="padding: 12px 8px">42 MB</td><td style="padding: 12px 16px 12px 8px; color: #3D4555">redis-cache · running</td></tr>
-<tr style="border-top: 1px solid #EDEFF3"><td style="padding: 12px 16px; font-weight: 600">models</td><td style="padding: 12px 8px">vhd</td><td style="padding: 12px 8px">7.4 GB</td><td style="padding: 12px 16px 12px 8px; color: #596070">Not in use</td></tr>
-<tr style="border-top: 1px solid #EDEFF3"><td style="padding: 12px 16px; font-weight: 600">site-archive</td><td style="padding: 12px 8px">guest</td><td style="padding: 12px 8px">310 MB</td><td style="padding: 12px 16px 12px 8px; color: #596070">Not in use</td></tr>
-</tbody>
-</table>
-<div style="display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-top: 1px solid #EDEFF3">
-<button type="button" style="min-height: 34px; padding: 0 12px; border-radius: 6px; border: 1px solid #D5DAE2; background: #FFFFFF; color: #1B1B1F; font: inherit; font-size: 13px">Export to TAR…</button>
-<button type="button" style="min-height: 34px; padding: 0 12px; border-radius: 6px; border: 1px solid #D5DAE2; background: #FFFFFF; color: #1B1B1F; font: inherit; font-size: 13px">Back up…</button>
-<button type="button" style="min-height: 34px; padding: 0 12px; border-radius: 6px; border: 1px solid #D5DAE2; background: #FFFFFF; color: #1B1B1F; font: inherit; font-size: 13px">Browse files</button>
-<button type="button" style="min-height: 34px; padding: 0 12px; border-radius: 6px; border: 1px solid #F1B8B2; background: #FFFFFF; color: #B42318; font: inherit; font-size: 13px; font-weight: 600">Delete…</button>
+
+<div style="flex: 999 1 420px; min-width: 0; padding: 22px 28px 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center">
+<span style="width: 52px; height: 52px; border-radius: 12px; background: #ECE8F7; color: #5B3FA8; display: inline-flex; align-items: center; justify-content: center; flex: none"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span>
+<div style="flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 4px"><h2 style="margin: 0; font-size: 20px; font-weight: 650">gitea-data</h2><span style="font-size: 13px; color: #5B6170">Guest volume · 2.4 GB · kept by the gitea project</span></div>
+<span style="display: inline-flex; border: 1px solid #E3E6EB; border-radius: 6px; background: #F7F8FA; padding: 2px; gap: 2px">
+<button type="button" class="seg"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Export TAR…</button>
+<button type="button" class="seg" aria-label="More actions for gitea-data">⋯</button>
+</span>
+<button type="button" class="btn pri">Back up project…</button>
 </div>
+
+<div style="display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 8px; background: #F4F1FB; font-size: 13px; line-height: 1.5">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B3FA8" stroke-width="1.8" stroke-linejoin="round" style="margin-top: 2px; flex: none"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>
+<span>This volume belongs to <a href="Compose.html" style="font-weight: 600; text-decoration: none">gitea</a>, so it is never counted as unused, even while the project is down. Back it up with the project so the database and its files match.</span>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 28px">
+<section style="flex: 1 1 260px; display: flex; flex-direction: column">
+<h3 style="margin: 0 0 6px; font-size: 12px; font-weight: 600; color: #5B6170; text-transform: uppercase; letter-spacing: 0.04em">Used by</h3>
+<div class="kv" style="border-top: 0"><span style="display: flex; align-items: center; gap: 8px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #1E7B3E"></span><b style="font-weight: 600">gitea</b></span><span class="mono">/data</span></div>
+<h3 style="margin: 16px 0 6px; font-size: 12px; font-weight: 600; color: #5B6170; text-transform: uppercase; letter-spacing: 0.04em">Details</h3>
+<div class="kv" style="border-top: 0"><span>Driver</span><span>guest</span></div>
+<div class="kv"><span>Created</span><span>3 Nov 2026</span></div>
+<div class="kv"><span>Files</span><span>18,204 entries</span></div>
 </section>
-<section aria-label="Import TAR" style="flex: 2 1 340px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
-<h2 style="margin: 0; font-size: 17px; font-weight: 600">Import a TAR archive</h2>
-<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Archive
-<span style="display: flex; gap: 8px"><input type="text" value="D:\exports\site-2026-10.tar.zst" style="flex-grow: 1; min-width: 0; min-height: 36px; padding: 0 10px; border: 1px solid #D5DAE2; border-radius: 6px; font: inherit; font-size: 13px; font-weight: 400"><button type="button" style="min-height: 36px; padding: 0 12px; border-radius: 6px; border: 1px solid #D5DAE2; background: #FFFFFF; color: #1B1B1F; font: inherit; font-size: 13px; font-weight: 400">Browse…</button></span>
-<span style="font-size: 12px; font-weight: 400; color: #596070">zstd-compressed tar · 12,408 entries · 1.1 GB unpacked</span>
-</label>
-<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
-<legend style="font-size: 13px; font-weight: 600; padding: 0; margin-bottom: 6px">Into</legend>
-<label style="display: flex; align-items: center; gap: 8px; font-size: 14px"><input type="radio" name="target" checked style="width: 18px; height: 18px; accent-color: #0B5CD5">A new volume <input type="text" value="site-content" aria-label="New volume name" style="min-height: 32px; padding: 0 8px; border: 1px solid #D5DAE2; border-radius: 6px; font: inherit; font-size: 13px; width: 140px"></label>
-<label style="display: flex; align-items: center; gap: 8px; font-size: 14px"><input type="radio" name="target" style="width: 18px; height: 18px; accent-color: #0B5CD5">Replace the contents of an existing volume</label>
+<section style="flex: 1 1 260px; display: flex; flex-direction: column">
+<h3 style="margin: 0 0 6px; font-size: 12px; font-weight: 600; color: #5B6170; text-transform: uppercase; letter-spacing: 0.04em">Backups</h3>
+<div class="kv" style="border-top: 0"><span style="display: flex; flex-direction: column"><span>Today 02:00</span><span style="font-size: 12px; color: #5B6170">Nightly projects · incremental</span></span><a href="Backups.html" style="text-decoration: none; font-weight: 600">Restore…</a></div>
+<div class="kv"><span style="display: flex; flex-direction: column"><span>Yesterday 02:00</span><span style="font-size: 12px; color: #5B6170">Nightly projects · incremental</span></span><a href="Backups.html" style="text-decoration: none; font-weight: 600">Restore…</a></div>
+<div class="kv"><span style="display: flex; flex-direction: column"><span>28 Nov 14:05</span><span style="font-size: 12px; color: #5B6170">Before replacing contents · full</span></span><a href="Backups.html" style="text-decoration: none; font-weight: 600">Restore…</a></div>
+</section>
+</div>
+</div>
+</div>
+
+<div id="importOpen" hidden>
+<div style="position: absolute; inset: 0; background: rgba(23,24,28,.28); display: flex; justify-content: flex-end">
+<div role="dialog" aria-label="Import a TAR archive" style="width: 440px; max-width: 100%; height: 100%; background: #FFFFFF; box-shadow: -12px 0 40px rgba(16,24,40,.18); padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center"><h2 style="margin: 0; font-size: 18px; font-weight: 650; flex: 1">Import a TAR archive</h2><button type="button" class="wb" aria-label="Close" onclick="document.getElementById('importOpen').hidden=true">✕</button></div>
+<div style="border: 1.5px dashed #C9D0DC; border-radius: 8px; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: 13px; color: #4A505E"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2457D6" stroke-width="1.8" stroke-linecap="round"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg><span><b style="color: #17181C">Drop a .tar, .tar.gz or .tar.zst</b> or <a href="#" style="text-decoration: none; font-weight: 600">browse</a></span></div>
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+<legend style="font-size: 12px; font-weight: 600; color: #5B6170; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px">Into</legend>
+<label style="display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid #2457D6; border-radius: 8px; background: #F7F9FE"><input type="radio" name="into" checked>A new volume<input aria-label="New volume name" value="gitea-data-copy" style="margin-left: auto; width: 150px; min-height: 28px; border: 1px solid #DADEE5; border-radius: 4px; padding: 0 8px; font: inherit; font-size: 13px"></label>
+<label style="display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid #E3E6EB; border-radius: 8px"><input type="radio" name="into">Replace an existing volume's contents</label>
 </fieldset>
-<div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3D4555; background: #F3F6FC; border-radius: 8px; padding: 12px">
-<span style="font-weight: 600; color: #1B1B1F">Kept exactly as in the archive</span>
-<span>Owners and groups (numeric IDs) · permissions · symlinks and hard links · timestamps · extended attributes</span>
-<span style="color: #596070">Unpacked inside Linux by a temporary helper container. Nothing is extracted to a Windows folder.</span>
+<div style="padding: 12px; border-radius: 8px; background: #F7F8FA; font-size: 13px; line-height: 1.5; color: #4A505E"><b style="color: #17181C">Kept exactly as in the archive:</b> numeric owners, permissions, links, timestamps, extended attributes. It is unpacked by tar inside a helper container, never on Windows.</div>
+<label style="display: flex; gap: 10px; align-items: center; font-size: 14px"><input type="checkbox" checked>Check the entry count afterwards</label>
+<div style="margin-top: auto; display: flex; justify-content: flex-end; gap: 8px"><button type="button" class="btn" onclick="document.getElementById('importOpen').hidden=true">Cancel</button><button type="button" class="btn pri" onclick="document.getElementById('importOpen').hidden=true">Import</button></div>
 </div>
-<label style="display: flex; align-items: center; gap: 8px; font-size: 13px"><input type="checkbox" checked style="width: 18px; height: 18px; accent-color: #0B5CD5">Check entry count and size after import</label>
-<div style="display: flex; gap: 8px; justify-content: flex-end">
-<button type="button" style="min-height: 36px; padding: 0 14px; border-radius: 6px; border: 1px solid #D5DAE2; background: #FFFFFF; color: #1B1B1F; font: inherit; font-size: 13px">Cancel</button>
-<button type="button" style="min-height: 36px; padding: 0 14px; border-radius: 6px; border: 1px solid #0B5CD5; background: #0B5CD5; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600">Import</button>
 </div>
-</section>
 </div>
 </main>
 </div>

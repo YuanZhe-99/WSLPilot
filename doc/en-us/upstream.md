@@ -11,7 +11,7 @@ The machine-readable list is `internal/upstream/tested.json`; keep it and this t
 |---|---|---|
 | WSL | 3.0.3.0 (kernel 6.18.54.1-1) | Windows 11 ARM64, build 26300 |
 | WSLc | 3.0.3.0 (session manager 3.0.3) | Windows 11 ARM64, build 26300 |
-| MyGo | v0.8.1 | Windows 11 ARM64, build 26300 |
+| MyGo | v1.0.0-beta.11 | Windows 11 ARM64, build 26300 |
 
 ## wsl.exe
 
@@ -95,3 +95,9 @@ date). `internal/configdoc/schema.go` copies the subset the forms show.
 | `App.SetLocale(tag)` switches the interface language at once and keeps it for the next launches; `""` follows the system (v0.8.0). | The Language setting calls it. |
 | `ui.Select` shows and stores the option strings themselves; `ui.SelectBase` lets each option show a label of its own (v0.8.0). | `labeledSelect` stores values such as `daily` and shows "Every day". |
 | Since v0.8.0 an inactive window shows its accent in gray, and every key reaches `HandleInput`. | WSLPilot uses neither `HandleInput` nor `ObserveInput`; no change needed. |
+| MyGo 1.0 (v1.0.0-beta.11) replaces the immediate-mode `ui` with a retained, signal-based engine: a view runs once; `ui.Dynamic`, `ui.DynamicOn`, `ui.Show` and property functions follow signals; `style` attributes replace builder methods; `ui.NewTester(view, w, h)` draws it in tests. | `internal/gui` was rewritten for it (interface 2.0, `gui.md`). |
+| A signal read inside a `Children` body is not followed; `mygo vet` and `Tester.Untracked` report it. A signal written while a view builds is an "owned write" (`Tester.OwnedWrites`) (v1.0.0-beta.11). | Reads go into `ui.Dynamic`/`DynamicOn`; queued toasts are flushed in `c.Post`. `TestPagesFollowSignalRules` checks every page. |
+| `command.Palette` reads the theme outside a binding, so `Tester.Untracked` lists `ui/command/command.go:116` (v1.0.0-beta.11). | The page-rules test ignores findings inside the MyGo module. |
+| `Element.Selected` draws the accent fill in the element's base layer; only an app style inside `s.Checked(…)` draws over it. `ui.Segmented` draws its track in `Surface` and the chosen segment in `Background` (v1.0.0-beta.11). | The sidebar's current page uses `s.Checked` for its quiet pill; `segChoice` gives the track `colTrack`, since the theme makes `Surface` and `Background` the pane color. |
+| `ui.Button("")` and `ui.PrimaryButton("")` each add an element where they are called; `TextInput(...).Label` returns `ui.Element`, so `Placeholder` comes first; `s.Size(w, h)` takes `h` as `s.Length`; `ui.Watch` applies with `(value, previous)` (v1.0.0-beta.11). | Choose the constructor once (a stray `Button("")` showed as an empty box); `sq` makes square sizes. |
+| `MYGO_PARTIAL=0` is still read by the D3D11, GL and Metal renderers in v1.0.0-beta.11. | `internal/earlyenv` keeps setting it; whether 1.0 still needs it is not re-tested (`PLAN.md`). |

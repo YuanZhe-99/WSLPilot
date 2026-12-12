@@ -5,10 +5,11 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/YuanZhe-99/WSLPilot/internal/configdoc"
@@ -24,13 +25,9 @@ type Prefs = core.Prefs
 
 // The Settings sheet's layout.
 const (
-	sheetX       float32 = 56  // from the window's sides
-	sheetTop     float32 = 44  // from its top
-	sheetBottom  float32 = 28  // from its bottom
-	sheetHeaderH float32 = 52  // its header
-	settingsNavW float32 = 240 // its sections
-	searchH      float32 = 34  // the search field over them
-	sheetNavRowH float32 = 34  // a section
+	sheetX      float32 = 48 // from the window's sides
+	sheetY      float32 = 36 // from its top and bottom
+	sheetNavRow float32 = 34 // a section in its navigation
 )
 
 // settingsSection is a section of the Settings sheet.
@@ -71,10 +68,10 @@ func settingsGroups() []settingsGroup {
 }
 
 // sectionName is a section's name in the navigation.
-func sectionName(s settingsSection) string {
+func sectionName(sec settingsSection) string {
 	for _, g := range settingsGroups() {
 		for _, it := range g.items {
-			if it.sec == s {
+			if it.sec == sec {
 				return it.label
 			}
 		}
@@ -84,57 +81,92 @@ func sectionName(s settingsSection) string {
 
 // settingsPage is the state of the Settings sheet's pages.
 type settingsPage struct {
-	loaded         bool
-	prefs          Prefs
-	backupDir      string
-	helperImage    string
-	openAtLogin    bool
-	loginTray      bool // the switch for !prefs.LoginWindow
+	loaded bool
+	prefs  Prefs
+	// dir is the backup folder, read by jobs on their goroutines.
+	dir atomic.Value
+
+	// The sheet's controls.
+	theme       *ui.Signal[string] // the appearance, also the theme button's
+	themeIdx    *ui.Signal[int]
+	language    *ui.Signal[string]
+	openAtLogin *ui.Signal[bool]
+	loginTray   *ui.Signal[bool] // !prefs.LoginWindow
+	closeIdx    *ui.Signal[int]
+	backupDir   *ui.Signal[string]
+	helperImage *ui.Signal[string]
+
 	agentInstalled bool
 	agentChecked   bool
-	wslc           confForm
-	moving         bool
-	moveTo         string
-	themeIdx       int // bound to the appearance segments
-	closeIdx       int // bound to the close-button segments
+
+	wslc   confForm
+	moving *ui.Signal[bool]
+	moveTo *ui.Signal[string]
+
+	// focus is the title of the setting a search hit leads to, tinted for
+	// focusTime.
+	focus *ui.Signal[string]
 }
 
-// settingsFocus is the setting a search hit leads to: its title, until
-// when its row stays tinted, and whether its page scrolled to it yet.
-type settingsFocus struct {
-	title    string
-	until    time.Time
-	scrolled bool
+// init makes the sheet's signals.
+func (st *settingsPage) init() {
+	st.theme, st.themeIdx, st.language = ui.NewSignal("system"), ui.NewSignal(0), ui.NewSignal("")
+	st.openAtLogin, st.loginTray, st.closeIdx = ui.NewSignal(false), ui.NewSignal(true), ui.NewSignal(0)
+	st.backupDir, st.helperImage = ui.NewSignal(""), ui.NewSignal("")
+	st.moving, st.moveTo, st.focus = ui.NewSignal(false), ui.NewSignal(""), ui.NewSignal("")
+	st.wslc.init(configdoc.WSLcSettings, true)
+	st.dir.Store("")
 }
-
-// focusTime is how long a setting found by search stays tinted.
-const focusTime = 2 * time.Second
 
 // openSettings opens the Settings sheet at a section.
-func (a *App) openSettings(s settingsSection) {
+// Notes: call it on the UI thread.
+func (a *App) openSettings(sec settingsSection) {
 	a.loadPrefs()
-	a.settingsOpen, a.settingsAt, a.focus = true, s, settingsFocus{}
+	st := &a.settings
+	st.theme.Set(st.prefs.Theme)
+	st.themeIdx.Set(max(slices.Index([]string{"system", "light", "dark"}, st.prefs.Theme), 0))
+	st.language.Set(st.prefs.Language)
+	st.loginTray.Set(!st.prefs.LoginWindow)
+	st.closeIdx.Set(map[bool]int{false: 0, true: 1}[st.prefs.CloseQuits])
+	st.backupDir.Set(st.prefs.BackupDir)
+	st.helperImage.Set(st.prefs.HelperImage)
+	if a.host != nil {
+		st.openAtLogin.Set(a.host.OpenAtLogin())
+	}
+	a.upd.fromPrefs(st.prefs)
+	a.settingsAt.Set(sec)
+	st.focus.Set("")
+	a.settingsQ.Set("")
+	a.settingsOpen.Set(true)
+	a.checkAgent()
 }
 
-// loadPrefs reads preferences once and applies the theme.
+// loadPrefs reads the preferences once.
 func (a *App) loadPrefs() {
-	s := &a.settings
-	if s.loaded {
+	st := &a.settings
+	if st.loaded {
 		return
 	}
-	s.loaded = true
-	s.prefs = a.k.LoadPrefs()
-	if s.prefs.Theme == "" {
-		s.prefs.Theme = "system"
+	st.loaded = true
+	st.prefs = a.k.LoadPrefs()
+	if st.prefs.Theme == "" {
+		st.prefs.Theme = "system"
 	}
-	s.backupDir = s.prefs.BackupDir
-	s.helperImage = s.prefs.HelperImage
-	s.loginTray = !s.prefs.LoginWindow
-	if a.host != nil {
-		s.openAtLogin = a.host.OpenAtLogin()
-		a.host.SetTheme(s.prefs.Theme)
+	st.dir.Store(st.prefs.BackupDir)
+}
+
+// backupDir is where backups go: the folder in Settings, or "WSLPilot
+// Backups" in the user's folder.
+// Notes: safe on any goroutine.
+func (a *App) backupDir() string {
+	d, _ := a.settings.dir.Load().(string)
+	if !a.settings.loaded {
+		d = a.k.LoadPrefs().BackupDir
 	}
-	a.checkAgent()
+	if d != "" {
+		return d
+	}
+	return filepath.Join(os.Getenv("USERPROFILE"), "WSLPilot Backups")
 }
 
 // checkAgent finds out whether the scheduled task is registered.
@@ -163,6 +195,7 @@ func (a *App) installAgent() {
 // savePrefs stores the preferences on a goroutine.
 func (a *App) savePrefs() {
 	prefs := a.settings.prefs
+	a.settings.dir.Store(prefs.BackupDir)
 	a.async(func(ctx context.Context) func() {
 		err := a.k.SavePrefs(prefs)
 		return func() {
@@ -177,6 +210,8 @@ func (a *App) savePrefs() {
 func (a *App) setTheme(mode string) {
 	a.loadPrefs()
 	a.settings.prefs.Theme = mode
+	a.settings.theme.Set(mode)
+	a.settings.themeIdx.Set(max(slices.Index([]string{"system", "light", "dark"}, mode), 0))
 	if a.host != nil {
 		a.host.SetTheme(mode)
 	}
@@ -195,103 +230,123 @@ func themeLabel(mode string) string {
 }
 
 // settingsSheet is Settings: a sheet over the whole window, dimmed behind;
-// its sections on the left under a search field, the chosen section beside
-// them. On Windows the window buttons stay where the header holds them.
-func (a *App) settingsSheet(c *ui.Context) {
-	if !a.settingsOpen {
-		return
-	}
-	t := c.Theme()
-	w, h := c.Size()
-	open := true
-	ui.DialogBase(c, &open, func(back, panel ui.Element) {
-		back.Background(sheetScrim).Padding(sheetTop, sheetX, sheetBottom, sheetX)
-		panel.Radius(paneRadius).Background(t.Background).Shadow(0, 10, 30, 0, sheetShadow).Clip()
-		ui.Column(c.Key("sheet")).Width(max(w-2*sheetX, 600)).Height(max(h-sheetTop-sheetBottom, 420)).Children(func() {
-			ui.Row(c.Key("sheet-head")).Height(sheetHeaderH).Shrink(0).Padding(0, 12, 0, 20).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, L.NavSettings()).FontSize(16).Bold().Grow(1)
-				if iconButton(c, "sheet-close", iconClose, L.Close(), false) {
-					open = false
-				}
-			})
-			ui.Divider(c)
-			ui.Row(c.Key("sheet-body")).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-				ui.Scroll(c.Key("sheet-nav")).Width(settingsNavW).Shrink(0).Padding(14, 12).Gap(2).Children(func() {
-					a.settingsNav(c)
+// its sections on the left under a search field, the chosen section
+// beside them.
+func (a *App) settingsSheet() {
+	ui.DialogBase(a.settingsOpen, func(back, panel ui.Element) {
+		back.Style(s.Background(colScrim), s.Padding(sheetY, sheetX))
+		panel.Style(s.Width(s.Fill), s.Height(s.Fill), s.MaxWidth(1100), s.Direction(s.Horizontal), s.Radius(radiusSheet),
+			s.Background(colPane), s.Overflow(s.Clip), s.Shadow(s.BoxShadow{Y: 12, Blur: 40, Color: s.RGBA(0, 0, 0, 0.25)}))
+		ui.Column().Style(s.Width(settingsNavW), s.NoShrink(true), s.Background(colInset), s.Padding(sp4, sp3), s.Gap(2),
+			s.BorderWidth(0, 1, 0, 0), s.BorderColor(colBorder)).Children(func() {
+			ui.Text(L.NavSettings()).Style(pageTitle, s.Padding(4, 8, sp3, 8))
+			ui.TextInput(a.settingsQ).Search().Placeholder(L.SetSearch()).Label(L.SetSearch()).Style(fill, s.Margin(0, 0, sp2, 0))
+			ui.ScrollView().Style(growY, s.Gap(2)).Children(func() {
+				ui.DynamicOn(func() bool { return strings.TrimSpace(a.settingsQ.Get()) != "" }, func(searching bool) {
+					if searching {
+						a.settingsHitsView()
+						return
+					}
+					a.settingsNav()
 				})
-				ui.Box(c).Width(1).Shrink(0).Background(t.Border)
-				ui.Column(c.Key("sheet-page")).Grow(1).MinWidth(0).Children(func() { a.settingsPageView(c) })
+			})
+			ui.Column().Style(s.Gap(2), s.Padding(sp3), s.Radius(radiusCard), s.Background(colPane), s.BorderWidth(1),
+				s.BorderColor(colBorder)).Children(func() {
+				ui.Row().Style(rowGap).Children(func() {
+					if appIcon != nil {
+						ui.Image(appIcon).Style(sq(18))
+					}
+					ui.Text(L.AppName()).Style(textBold)
+				})
+				small(L.SetVersion(appVersion()))
+			})
+		})
+		ui.Column().Style(grow, s.Height(s.Fill)).Children(func() {
+			ui.Row().Style(fill, s.Justify(s.End), s.Padding(sp2, sp2, 0, 0)).Children(func() {
+				iconButton(iconClose, L.Close(), func() { a.settingsOpen.Set(false) })
+			})
+			ui.ScrollView().Style(growY, s.Padding(0, sp6, sp6, sp6)).Children(func() {
+				ui.DynamicOn(a.settingsAt.Get, func(sec settingsSection) {
+					ui.Column().Style(fill, s.MaxWidth(720), s.Gap(sp5)).Children(func() {
+						switch sec {
+						case setBackups:
+							a.backupsSettings()
+						case setContainers:
+							a.containersSettings()
+						case setAbout:
+							a.aboutSettings()
+						default:
+							a.generalSettings()
+						}
+					})
+				})
 			})
 		})
 	})
-	if ownWindowButtons && a.host != nil {
-		ui.Overlay(c, func() {
-			// Exactly over the pane header's buttons (head: Padding(6, 8, …), Gap(10)).
-			ui.Row(c.Key("sheet-win")).Absolute().Top(paneMargin + 6 + (paneHeaderH+12-6-winButtonH)/2).Right(paneMargin + 8).Gap(10).AlignItems(ui.Center).Children(func() {
-				a.windowButtons(c, "sheet-win", true)
+	a.moveDataDialog()
+}
+
+// settingsNav lists the sections by group; Backups and agent carries a
+// warning dot while the agent is not installed.
+func (a *App) settingsNav() {
+	for _, g := range settingsGroups() {
+		ui.Text(g.title).Style(eyebrow, s.Padding(sp3, 10, 4, 10))
+		for _, it := range g.items {
+			on := func() bool { return a.settingsAt.Get() == it.sec }
+			ui.ButtonBase().Label(it.label).OnClick(func() { a.settingsAt.Set(it.sec); a.settings.focus.Set("") }).Style(navLook, s.Height(sheetNavRow), navOn).Selected(on).Children(func() {
+				ui.Icon(it.icon).Style(sq(navIconSize), s.TextColor(colMuted))
+				ui.Text(it.label).Style(grow, oneLine)
+				if it.sec == setBackups {
+					ui.Show(func() bool {
+						a.rev.Get()
+						return a.settings.agentChecked && !a.settings.agentInstalled
+					}, func() { dot(toneWarn) })
+				}
 			})
-		})
-	}
-	if !open {
-		a.settingsOpen, a.focus = false, settingsFocus{}
+		}
 	}
 }
 
-// settingsNav is the search field and, without a search, the sections by
-// group; with one, the settings it finds.
-func (a *App) settingsNav(c *ui.Context) {
-	t := c.Theme()
-	ui.Row(c.Key("sheet-search")).Height(searchH).Shrink(0).Gap(8).Padding(0, 10).Radius(8).Border(1, t.Border).AlignItems(ui.Center).Margin(0, 0, 6, 0).Children(func() {
-		ui.Icon(c, iconSearch).Size(14, 14).TextColor(t.TextMuted)
-		ui.TextInputBase(c.Key("sheet-search-in"), &a.settingsQ).Grow(1).Placeholder(L.SetSearch()).Label(L.SetSearch())
-	})
-	if strings.TrimSpace(a.settingsQ) != "" {
-		hits := searchSettings(settingsHits(), a.settingsQ)
+// settingsHitsView lists the settings a search finds; a click goes to the
+// section and tints the setting.
+func (a *App) settingsHitsView() {
+	ui.Dynamic(func() {
+		hits := searchSettings(settingsHits(), a.settingsQ.Get())
 		if len(hits) == 0 {
-			small(c, L.SetSearchNone()).Padding(10)
+			small(L.SetSearchNone()).Style(s.Padding(10))
 		}
-		for i, h := range hits {
-			row := ui.ButtonBase(c.Key("hit-"+strconv.Itoa(i))).FillWidth().Radius(8).Padding(6, 10).Label(h.title)
-			if row.Hovered() {
-				row.Background(t.SurfaceHover)
-			}
-			row.Children(func() {
-				ui.Column(c).FillWidth().Gap(2).Children(func() {
-					ui.Text(c, h.title)
-					small(c, sectionName(h.sec)).SingleLine()
-				})
+		for _, h := range hits {
+			ui.ButtonBase().Label(h.title).OnClick(func() {
+				a.settingsAt.Set(h.sec)
+				a.settingsQ.Set("")
+				a.focusSetting(h.title)
+			}).Style(s.Width(s.Fill), s.Radius(6), s.Padding(6, 10), s.Gap(2), s.Hover(s.Background(colHover))).Children(func() {
+				ui.Text(h.title)
+				small(sectionName(h.sec)).Style(oneLine)
 			})
-			if row.Clicked() {
-				a.settingsAt, a.focus = h.sec, settingsFocus{title: h.title, until: time.Now().Add(focusTime)}
-			}
 		}
-		return
+	})
+}
+
+// focusSetting tints a setting for focusTime.
+func (a *App) focusSetting(title string) {
+	a.settings.focus.Set(title)
+	if a.ui != nil {
+		a.ui.After(focusTime, func() {
+			if a.settings.focus.Peek() == title {
+				a.settings.focus.Set("")
+			}
+		})
 	}
-	for gi, g := range settingsGroups() {
-		small(c, g.title).Bold().Padding(12, 10, 4, 10)
-		for _, it := range g.items {
-			row := ui.ButtonBase(c.Key("nav-"+strconv.Itoa(gi)+"-"+strconv.Itoa(int(it.sec)))).Height(sheetNavRowH).FillWidth().Radius(8).Padding(0, 10).Label(it.label)
-			fg := t.TextMuted
-			switch {
-			case it.sec == a.settingsAt:
-				row.Background(t.SurfaceHover)
-				fg = t.Text
-			case row.Hovered():
-				row.Background(t.SurfaceHover.Alpha(0.6))
-			}
-			row.Children(func() {
-				ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, it.icon).Size(navIconSize, navIconSize).TextColor(fg)
-					txt := ui.Text(c, it.label).TextColor(fg).SingleLine()
-					if it.sec == a.settingsAt {
-						txt.FontWeight(600)
-					}
-				})
-			})
-			if row.Clicked() {
-				a.settingsAt, a.focus = it.sec, settingsFocus{}
-			}
+}
+
+// hit is a settingRow tint: accent while search leads to the setting.
+func (a *App) hit(title string) func() tone {
+	return func() tone {
+		if a.settings.focus.Get() == title {
+			return toneAccent
 		}
+		return toneNeutral
 	}
 }
 
@@ -346,76 +401,49 @@ func searchSettings(all []settingsHit, q string) []settingsHit {
 	return res
 }
 
-// focused reports whether a row is the one a search hit leads to, still
-// tinted, and whether to scroll it into view in this frame.
-func (a *App) focused(title string) (tint, scroll bool) {
-	f := &a.focus
-	if f.title == "" || f.title != title {
-		return false, false
-	}
-	scroll = !f.scrolled
-	f.scrolled = true
-	return time.Now().Before(f.until), scroll
-}
-
-// settingsPageView draws the chosen section.
-func (a *App) settingsPageView(c *ui.Context) {
-	r := &rows{hit: a.focused}
-	switch a.settingsAt {
-	case setBackups:
-		a.backupsSettings(c, r)
-	case setContainers:
-		a.containersSettings(c, r)
-	case setAbout:
-		a.aboutSettings(c, r)
-	default:
-		a.generalSettings(c, r)
-	}
-}
-
-// generalSettings: appearance, sign-in and the close button.
-func (a *App) generalSettings(c *ui.Context, r *rows) {
-	s := &a.settings
-	pageColumn(c, "set-general", func() {
-		pageIntro(c, L.SetGeneral(), L.SetGeneralAbout())
-		r.section(c, "look", L.SetGroupLook(), nil, func(r *rows) {
-			r.row(c, "theme", iconSunMoon, L.SetTheme(), L.SetThemeHelp(), func() {
-				modes := []string{"system", "light", "dark"}
-				s.themeIdx = max(slices.Index(modes, s.prefs.Theme), 0)
-				ui.Segmented(c.Key("theme-seg"), &s.themeIdx, L.SetThemeSystem(), L.SetThemeLight(), L.SetThemeDark()).Label(L.SetTheme()).OnChange(func() {
-					a.setTheme(modes[s.themeIdx])
-				})
-			})
-			r.row(c, "language", iconGlobe, L.SetLanguage(), L.SetLanguageHelp(), func() {
-				labeledSelect(c, "language-sel", &s.prefs.Language, []string{"", "en", "zh-Hans"}, languageLabel).Label(L.SetLanguage()).OnChange(func() {
-					a.host.SetLanguage(s.prefs.Language)
-					a.savePrefs()
-				})
+// generalSettings: appearance, language, sign-in and the close button.
+func (a *App) generalSettings() {
+	st := &a.settings
+	pageIntro(L.SetGeneral(), L.SetGeneralAbout())
+	rowGroup(L.SetGroupLook(), func() {
+		settingRow(iconSunMoon, L.SetTheme(), L.SetThemeHelp(), a.hit(L.SetTheme()), func() {
+			segChoice(st.themeIdx, L.SetTheme(), L.SetThemeSystem(), L.SetThemeLight(), L.SetThemeDark()).OnChange(func() {
+				a.setTheme([]string{"system", "light", "dark"}[st.themeIdx.Peek()])
 			})
 		})
-		r.section(c, "start", L.SetGroupStartClose(), nil, func(r *rows) {
-			r.row(c, "login", iconPower, L.SetOpenAtLogin(), L.SetOpenAtLoginHelp(), func() {
-				ui.Switch(c.Key("login-sw"), &s.openAtLogin).Label(L.SetOpenAtLogin()).OnChange(func() {
-					if err := a.host.SetOpenAtLogin(s.openAtLogin); err != nil {
-						a.notify(friendlyError(err), true)
-					}
-				})
+		settingRow(iconGlobe, L.SetLanguage(), L.SetLanguageHelp(), a.hit(L.SetLanguage()), func() {
+			tags := []string{"", "en", "zh-Hans"}
+			labels := make([]string, len(tags))
+			for i, t := range tags {
+				labels[i] = languageLabel(t)
+			}
+			sel := ui.NewSignal(labels[max(slices.Index(tags, st.language.Peek()), 0)])
+			ui.Select(sel, labels).Label(L.SetLanguage()).Style(s.Width(170)).OnChange(func() {
+				st.prefs.Language = tags[max(slices.Index(labels, sel.Peek()), 0)]
+				st.language.Set(st.prefs.Language)
+				a.host.SetLanguage(st.prefs.Language)
+				a.savePrefs()
 			})
-			r.row(c, "login-tray", iconTray, L.SetLoginTray(), L.SetLoginTrayHelp(), func() {
-				ui.Switch(c.Key("login-tray-sw"), &s.loginTray).Label(L.SetLoginTray()).Disabled(!s.openAtLogin).OnChange(func() {
-					s.prefs.LoginWindow = !s.loginTray
-					a.savePrefs()
-				})
-			})
-			r.row(c, "close", iconTray, L.SetCloseWindow(), L.SetCloseWindowHelp(), func() {
-				s.closeIdx = 0
-				if s.prefs.CloseQuits {
-					s.closeIdx = 1
+		})
+	})
+	rowGroup(L.SetGroupStartClose(), func() {
+		settingRow(iconPower, L.SetOpenAtLogin(), L.SetOpenAtLoginHelp(), a.hit(L.SetOpenAtLogin()), func() {
+			ui.Switch(st.openAtLogin, "").Label(L.SetOpenAtLogin()).OnChange(func() {
+				if err := a.host.SetOpenAtLogin(st.openAtLogin.Peek()); err != nil {
+					a.notify(friendlyError(err), true)
 				}
-				ui.Segmented(c.Key("close-seg"), &s.closeIdx, L.SetCloseToTray(), L.SetCloseQuit()).Label(L.SetCloseWindow()).OnChange(func() {
-					s.prefs.CloseQuits = s.closeIdx == 1
-					a.savePrefs()
-				})
+			})
+		})
+		settingRow(iconTray, L.SetLoginTray(), L.SetLoginTrayHelp(), a.hit(L.SetLoginTray()), func() {
+			ui.Switch(st.loginTray, "").Label(L.SetLoginTray()).Disabled(func() bool { return !st.openAtLogin.Get() }).OnChange(func() {
+				st.prefs.LoginWindow = !st.loginTray.Peek()
+				a.savePrefs()
+			})
+		})
+		settingRow(iconWindow, L.SetCloseWindow(), L.SetCloseWindowHelp(), a.hit(L.SetCloseWindow()), func() {
+			segChoice(st.closeIdx, L.SetCloseWindow(), L.SetCloseToTray(), L.SetCloseQuit()).OnChange(func() {
+				st.prefs.CloseQuits = st.closeIdx.Peek() == 1
+				a.savePrefs()
 			})
 		})
 	})
@@ -423,168 +451,143 @@ func (a *App) generalSettings(c *ui.Context, r *rows) {
 
 // backupsSettings: the background agent, the backup folder, the helper
 // image.
-func (a *App) backupsSettings(c *ui.Context, r *rows) {
-	s := &a.settings
-	pageColumn(c, "set-backups", func() {
-		pageIntro(c, L.SetBackupsAgent(), L.SetBackupsAbout())
-		r.section(c, "agent", L.SetAgent(), nil, func(r *rows) {
-			about := L.SetAgentHelp()
-			k := toneNeutral
-			if s.agentChecked && !s.agentInstalled {
+func (a *App) backupsSettings() {
+	st := &a.settings
+	pageIntro(L.SetBackupsAgent(), L.SetBackupsAbout())
+	rowGroup(L.SetAgent(), func() {
+		ui.Dynamic(func() {
+			a.rev.Get()
+			about, k := L.SetAgentHelp(), toneNeutral
+			if st.agentChecked && !st.agentInstalled {
 				about, k = L.BkAgentMissing(), toneWarn
 			}
-			r.rowTone(c, "agent", iconClock, L.SetAgent(), about, k, func() {
+			settingRow(iconClock, L.SetAgent(), about, func() tone {
+				if t := a.hit(L.SetAgent())(); t != toneNeutral {
+					return t
+				}
+				return k
+			}, func() {
 				switch {
-				case !s.agentChecked:
-					ui.Spinner(c)
-				case s.agentInstalled:
-					pill(c, L.SetAgentOn(), toneGood)
-					if ui.Button(c.Key("agent-off"), L.SetUninstallAgent()).Clicked() {
+				case !st.agentChecked:
+					ui.Spinner()
+				case st.agentInstalled:
+					pill(L.SetAgentOn(), toneGood)
+					ui.Button(L.SetUninstallAgent()).OnClick(func() {
 						a.async(func(ctx context.Context) func() {
 							scheduler.Uninstall(ctx)
 							return a.checkAgent
 						})
-					}
+					})
 				default:
-					if ui.PrimaryButton(c.Key("agent-on"), L.SetInstallAgent()).Clicked() {
-						a.installAgent()
-					}
+					ui.PrimaryButton(L.SetInstallAgent()).OnClick(a.installAgent)
 				}
 			})
 		})
-		r.section(c, "where", L.SetGroupStorage(), nil, func(r *rows) {
-			r.row(c, "dir", iconFolder, L.SetBackupDir(), L.SetBackupDirHelp(), nil)
-			r.block(c, "dir-in", func() {
-				ui.Row(c).FillWidth().Gap(8).Children(func() {
-					ui.TextInput(c.Key("dir-text"), &s.backupDir).Placeholder(filepath.Join(os.Getenv("USERPROFILE"), "WSLPilot Backups")).Label(L.SetBackupDir()).Grow(1)
-					if ui.Button(c.Key("dir-save"), L.Save()).Disabled(s.backupDir == s.prefs.BackupDir).Clicked() {
-						s.prefs.BackupDir = strings.TrimSpace(s.backupDir)
-						a.savePrefs()
-						a.bk.loaded = false
-					}
-				})
+	})
+	rowGroup(L.SetGroupStorage(), func() {
+		settingRow(iconFolder, L.SetBackupDir(), L.SetBackupDirHelp(), a.hit(L.SetBackupDir()), nil)
+		settingBlock(func() {
+			ui.TextInput(st.backupDir).Placeholder(filepath.Join(os.Getenv("USERPROFILE"), "WSLPilot Backups")).Label(L.SetBackupDir()).Style(grow)
+			a.browse(L.SetBackupDir(), st.backupDir, true)
+			ui.Button(L.Save()).Disabled(func() bool { return strings.TrimSpace(st.backupDir.Get()) == st.prefs.BackupDir }).OnClick(func() {
+				st.prefs.BackupDir = strings.TrimSpace(st.backupDir.Peek())
+				a.savePrefs()
+				a.bk.loaded = false
+				a.changed()
 			})
-			r.row(c, "helper", iconImage, L.SetHelperImage(), L.SetHelperImageHelp(), nil)
-			r.block(c, "helper-in", func() {
-				ui.Row(c).FillWidth().Gap(8).Children(func() {
-					ui.TextInput(c.Key("helper-text"), &s.helperImage).Placeholder(volume.DefaultHelperImage).Label(L.SetHelperImage()).Grow(1)
-					if ui.Button(c.Key("helper-save"), L.Save()).Disabled(s.helperImage == s.prefs.HelperImage).Clicked() {
-						s.prefs.HelperImage = strings.TrimSpace(s.helperImage)
-						a.k.ApplyPrefs(s.prefs)
-						a.savePrefs()
-					}
-				})
+		})
+		settingRow(iconImage, L.SetHelperImage(), L.SetHelperImageHelp(), a.hit(L.SetHelperImage()), nil)
+		settingBlock(func() {
+			ui.TextInput(st.helperImage).Placeholder(volume.DefaultHelperImage).Label(L.SetHelperImage()).Style(grow)
+			ui.Button(L.Save()).Disabled(func() bool { return strings.TrimSpace(st.helperImage.Get()) == st.prefs.HelperImage }).OnClick(func() {
+				st.prefs.HelperImage = strings.TrimSpace(st.helperImage.Peek())
+				a.k.ApplyPrefs(st.prefs)
+				a.savePrefs()
+				a.changed()
 			})
 		})
 	})
 }
 
-// containersSettings: the settings.yaml form, moving the data, restarting
-// the session.
-func (a *App) containersSettings(c *ui.Context, r *rows) {
-	f := &a.settings.wslc
-	if f.fields == nil {
-		f.fields, f.yaml = configdoc.WSLcSettings, true
-	}
-	path := filepath.Join(os.Getenv("LOCALAPPDATA"), "wslc", "settings.yaml")
+// wslcSettingsPath is WSL Containers' settings.yaml.
+func (a *App) wslcSettingsPath() string {
 	if a.report != nil && a.report.WSLc.Client.SettingsFile != "" {
-		path = a.report.WSLc.Client.SettingsFile
+		return a.report.WSLc.Client.SettingsFile
 	}
-	reload := func() {
-		f.loading, f.loaded = true, false
-		a.async(func(ctx context.Context) func() {
-			snap, err := configdoc.ReadFile(path)
-			return func() {
-				if err != nil {
-					f.err, f.loading = err, false
-					return
-				}
-				f.reset(snap)
-			}
-		})
-	}
-	if !f.loaded && !f.loading && f.err == nil {
-		reload()
-	}
-	pageColumn(c, "set-wslc", func() {
-		pageIntro(c, L.SetWSLc(), L.SetWSLcAbout())
-		r.section(c, "data", L.SetGroupData(), nil, func(r *rows) {
-			r.row(c, "move", iconHardDrive, L.SetMoveData(), L.SetMoveDataHelp(), func() {
-				if ui.Button(c.Key("move-btn"), L.SetMoveData()).Clicked() {
-					a.settings.moveTo, a.settings.moving = "", true
-				}
-			})
-			r.row(c, "restart", iconRestart, L.SetRestartSession(), L.SetRestartSessionMessage(), func() {
-				if ui.Button(c.Key("restart-btn"), L.SetRestartSession()).Clicked() {
-					a.ask(L.SetRestartSession(), L.SetRestartSessionMessage(), L.SetRestartSession(), func(bool) {
-						a.wslcJob(L.SetRestartSession(), "wslc.session.terminate", a.k.WSLc.TerminateSession)
-					})
-				}
-			})
-		})
-		small(c, L.SetWSLcFile()).Bold().Padding(20, 4, 8, 4)
-		f.formRows(c, a, path, L.CfgEffectSession(), func(ctx context.Context, text string) error {
+	return filepath.Join(os.Getenv("LOCALAPPDATA"), "wslc", "settings.yaml")
+}
+
+// containersSettings: moving the data, restarting the session, and the
+// settings.yaml form.
+func (a *App) containersSettings() {
+	f := &a.settings.wslc
+	path := a.wslcSettingsPath()
+	f.source = confSource{
+		path: path,
+		read: func(ctx context.Context) (configdoc.Snapshot, error) { return configdoc.ReadFile(path) },
+		save: func(ctx context.Context, text string) error {
 			_, err := f.snap.Save(text)
 			return err
-		}, reload)
+		},
+		effect: L.CfgEffectSession(),
+	}
+	pageIntro(L.SetWSLc(), L.SetWSLcAbout())
+	rowGroup(L.SetGroupData(), func() {
+		settingRow(iconHardDrive, L.SetMoveData(), L.SetMoveDataHelp(), a.hit(L.SetMoveData()), func() {
+			ui.Button(L.SetMoveData()).OnClick(func() { a.settings.moveTo.Set(""); a.settings.moving.Set(true) })
+		})
+		settingRow(iconRestart, L.SetRestartSession(), L.SetRestartSessionMessage(), a.hit(L.SetRestartSession()), func() {
+			ui.Button(L.SetRestartSession()).OnClick(func() {
+				a.ask(L.SetRestartSession(), L.SetRestartSessionMessage(), L.SetRestartSession(), func(bool) {
+					a.wslcJob(L.SetRestartSession(), "wslc.session.terminate", a.k.WSLc.TerminateSession)
+				})
+			})
+		})
 	})
-	a.moveDataDialog(c, path)
+	eyebrowText(L.SetWSLcFile()).Style(s.Padding(0, 4))
+	a.confRows(f)
 }
 
 // moveDataDialog asks where WSL Containers data should go and moves it.
-func (a *App) moveDataDialog(c *ui.Context, settingsPath string) {
-	s := &a.settings
-	if !s.moving {
-		return
-	}
-	ui.Modal(c, &s.moving, func() {
-		ui.Column(c).Width(dialogWidth).Gap(gap).Children(func() {
-			ui.Text(c, L.SetMoveData()).FontSize(16).Bold()
-			callout(c, "move-warn", toneWarn, iconAlert, L.SetMoveDataMessage(), nil)
-			folderField(c, a, L.WSLNewLocation(), &s.moveTo)
-			ui.Row(c).FillWidth().Gap(smallGap).Justify(ui.End).Children(func() {
-				ui.Button(c, L.Cancel()).OnClick(func() { s.moving = false })
-				ui.PrimaryButton(c, L.SetMoveData()).Disabled(!filepath.IsAbs(s.moveTo)).OnClick(func() {
-					s.moving = false
-					dest := s.moveTo
-					staging := filepath.Join(a.backupDir(), "WSLc move "+time.Now().Format("20060102-150405"))
-					a.startJob(L.SetMoveData(), func(ctx context.Context, j *jobs.Job) error {
-						res, err := a.k.MoveWSLcData(ctx, dest, settingsPath, staging, func(s string) { j.SetProgress(-1, s); j.Logf(s) })
-						a.k.Jobs.Audit("wslc.storage.move", dest, staging, err)
-						if err == nil {
-							j.Logf(L.SetMoveDataDone(res.Images, res.Volumes, strings.Join(res.Containers, ", "), res.Staging))
-						}
-						return err
-					}, func() { a.settings.wslc.loaded = false; a.loadContainers(); a.loadVolumes() })
-				})
-			})
+func (a *App) moveDataDialog() {
+	st := &a.settings
+	ui.Dialog(st.moving, func(panel ui.Element) {
+		dialogFrame(panel, L.SetMoveData(), "", func() {
+			callout(toneWarn, iconAlert, L.SetMoveDataMessage(), nil)
+			a.pathField(L.WSLNewLocation(), st.moveTo, true)
+		}, func() { st.moving.Set(false) }, L.SetMoveData(), func() bool { return filepath.IsAbs(st.moveTo.Get()) }, func() {
+			st.moving.Set(false)
+			dest, settingsPath := st.moveTo.Peek(), a.wslcSettingsPath()
+			staging := filepath.Join(a.backupDir(), "WSLc move "+time.Now().Format("20060102-150405"))
+			a.startJob(L.SetMoveData(), func(ctx context.Context, j *jobs.Job) error {
+				res, err := a.k.MoveWSLcData(ctx, dest, settingsPath, staging, func(v string) { j.SetProgress(-1, v); j.Logf(v) })
+				a.k.Jobs.Audit("wslc.storage.move", dest, staging, err)
+				if err == nil {
+					j.Logf(L.SetMoveDataDone(res.Images, res.Volumes, strings.Join(res.Containers, ", "), res.Staging))
+				}
+				return err
+			}, func() { a.settings.wslc.loaded = false; a.loadContainers(); a.loadVolumes() })
 		})
 	})
 }
 
 // aboutSettings: the version and source, licenses, updates, diagnostics.
-func (a *App) aboutSettings(c *ui.Context, r *rows) {
-	pageColumn(c, "set-about", func() {
-		pageIntro(c, L.SetAboutUpdates(), L.SetAboutAbout())
-		r.section(c, "app", L.AppName(), nil, func(r *rows) {
-			r.row(c, "version", iconWSL, L.SetVersion(appVersion()), L.SetAboutText(), func() {
-				if ui.Button(c.Key("src"), L.SetSource()).Clicked() {
-					a.host.OpenURL("https://github.com/YuanZhe-99/WSLPilot")
-				}
-			})
-			r.row(c, "license", iconFile, L.SetLicenses(), L.SetLicensesHelp(), func() {
-				if ui.Button(c.Key("lic"), L.SetShow()).Clicked() {
-					a.host.OpenURL("https://github.com/YuanZhe-99/WSLPilot/blob/main/THIRD_PARTY_NOTICES.md")
-				}
+func (a *App) aboutSettings() {
+	pageIntro(L.SetAboutUpdates(), L.SetAboutAbout())
+	rowGroup(L.AppName(), func() {
+		settingRow(iconWSL, L.SetVersion(appVersion()), L.SetAboutText(), nil, func() {
+			ui.Button(L.SetSource()).OnClick(func() { a.host.OpenURL("https://github.com/YuanZhe-99/WSLPilot") })
+		})
+		settingRow(iconFile, L.SetLicenses(), L.SetLicensesHelp(), a.hit(L.SetLicenses()), func() {
+			ui.Button(L.SetShow()).OnClick(func() {
+				a.host.OpenURL("https://github.com/YuanZhe-99/WSLPilot/blob/main/THIRD_PARTY_NOTICES.md")
 			})
 		})
-		r.section(c, "updates", L.SetUpdates(), nil, func(r *rows) { a.updateRows(c, r) })
-		r.section(c, "diag", L.SetDiagnostics(), nil, func(r *rows) {
-			r.row(c, "data", iconFolder, L.SetData(), L.SetDataHelp(), func() {
-				if ui.Button(c.Key("data-open"), L.ShowInExplorer()).Clicked() {
-					a.host.OpenPath(a.k.Store.Dir)
-				}
-			})
+	})
+	rowGroup(L.SetUpdates(), a.updateRows)
+	rowGroup(L.SetDiagnostics(), func() {
+		settingRow(iconFolder, L.SetData(), L.SetDataHelp(), a.hit(L.SetData()), func() {
+			ui.Button(L.ShowInExplorer()).OnClick(func() { a.host.OpenPath(a.k.Store.Dir) })
 		})
 	})
 }
@@ -599,4 +602,26 @@ func languageLabel(tag string) string {
 		return "简体中文"
 	}
 	return L.SetLanguageSystem()
+}
+
+// browse is a Browse button that fills v with a picked file or folder.
+func (a *App) browse(title string, v *ui.Signal[string], folder bool, exts ...string) {
+	ui.Button(L.Browse()).OnClick(func() {
+		go func() {
+			ps := a.host.PickFiles(title, folder, exts...)
+			if len(ps) > 0 {
+				a.update(func() { v.Set(ps[0]) })
+			}
+		}()
+	})
+}
+
+// pathField is a labeled path input with Browse.
+func (a *App) pathField(label string, v *ui.Signal[string], folder bool, exts ...string) {
+	field(label, func() {
+		ui.Row().Style(fill, s.Gap(sp2)).Children(func() {
+			ui.TextInput(v).Label(label).Style(grow)
+			a.browse(label, v, folder, exts...)
+		})
+	})
 }

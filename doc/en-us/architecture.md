@@ -35,8 +35,10 @@ gui, cmd  →  core  →  domain packages  →  adapters (wsl, wslc)  →  proce
 
 - **Upstream owns state.** Distributions, containers, images, networks and volumes are always
   read back from the CLI. WSLPilot persists only its own metadata ([app-data.md](app-data.md)).
-- **UI thread.** Views are functions of `gui.App` state. Commands run on goroutines (`App.async`)
-  or as jobs (`internal/jobs`) and publish results through the window's `Update`; views do no I/O.
+- **UI thread.** Views are built once (MyGo 1.0) and follow `gui.App` state through signals: loaded
+  data in plain fields published by the `rev` signal, control values in signals. Commands run on
+  goroutines (`App.async`) or as jobs (`internal/jobs`) and publish results through the window's
+  `Update`; views do no I/O and write no signal while they build.
 - **Danger actions** go through one confirmation dialog that offers a backup first (on by
   default), may require typing the object's name, and write the audit log.
 - **Long operations are jobs**: progress, cancellation, a log, a final state, and a notification

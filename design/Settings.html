@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings sheet</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2457D6}a:hover{color:#1C46B0}
+.sn{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 10px;border-radius:6px;font-size:14px;color:#17181C;text-decoration:none}
+.sn:hover{background:#EEF1F5;color:#17181C}
+.sn.on{background:#E8EEFC;font-weight:600}
+.sg{font-size:12px;font-weight:600;color:#5B6170;padding:14px 10px 4px}
+.sr{display:flex;align-items:center;gap:14px;padding:14px 16px;border-top:1px solid #F0F2F5}
+.ic{width:34px;height:34px;border-radius:8px;background:#F1F3F6;color:#4A505E;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.sw{width:40px;height:20px;border-radius:99px;display:inline-flex;align-items:center;padding:0 3px;box-sizing:border-box;flex:none}
+.seg{min-height:28px;padding:0 12px;border:0;border-radius:4px;background:transparent;font:inherit;font-size:13px;color:#17181C}
+.seg.on{background:#FFFFFF;box-shadow:0 1px 2px rgba(16,24,40,.12);font-weight:600}
+.sel{min-height:32px;min-width:170px;padding:0 10px;border:1px solid #DADEE5;border-radius:6px;background:#FFFFFF;font:inherit;font-size:14px;display:inline-flex;align-items:center;justify-content:space-between;gap:8px;color:#17181C}
+</style>
+</head>
+<body>
+<div style="font-family: 'Segoe UI Variable Text', 'Segoe UI', Inter, system-ui, sans-serif; color: #17181C; min-height: 820px; background: #8E939C; display: flex; align-items: center; justify-content: center; padding: 40px 48px; box-sizing: border-box">
+<div role="dialog" aria-label="Settings" style="width: 100%; max-width: 1080px; min-height: 700px; background: #FFFFFF; border-radius: 12px; box-shadow: 0 24px 64px rgba(16,24,40,.35); display: flex; flex-wrap: wrap; overflow: hidden">
+
+<nav aria-label="Settings sections" style="flex: 1 1 240px; max-width: 260px; background: #F7F8FA; border-right: 1px solid #EDEFF3; padding: 18px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
+<h1 style="margin: 0 10px 14px; font-size: 20px; font-weight: 650">Settings</h1>
+<label style="display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 10px; margin-bottom: 4px; border-radius: 6px; background: #FFFFFF; border: 1px solid #DFE3EA; color: #5B6170; font-size: 13px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input aria-label="Search settings" placeholder="Search settings" style="border: 0; outline: 0; font: inherit; font-size: 13px; background: transparent; width: 100%"></label>
+<div class="sg">Preferences</div>
+<a class="sn on" href="#"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>General</a>
+<div class="sg">This computer</div>
+<a class="sn" href="#"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>Backups and agent<span style="margin-left: auto; width: 8px; height: 8px; border-radius: 50%; background: #B86E00" aria-label="Needs attention"></span></a>
+<a class="sn" href="#"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>WSL Containers</a>
+<div class="sg">WSLPilot</div>
+<a class="sn" href="#"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/></svg>About and updates</a>
+<div style="flex-grow: 1"></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; background: #FFFFFF; border: 1px solid #EDEFF3"><img src="/_blob/5f9e6ebf7d1946ef22ac364ae2efc5a3" alt="" style="width: 28px; height: 28px"><span style="display: flex; flex-direction: column"><b style="font-size: 13px">WSLPilot 0.2.0</b><span style="font-size: 12px; color: #1E7B3E">Up to date</span></span></div>
+</nav>
+
+<div style="flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column">
+<div style="display: flex; align-items: flex-start; padding: 22px 16px 0 40px">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 4px"><h2 style="margin: 0; font-size: 22px; font-weight: 650">General</h2><p style="margin: 0; font-size: 14px; color: #4A505E">How WSLPilot looks, which language it speaks, and what closing the window does.</p></div>
+<button type="button" aria-label="Close settings" style="width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; font-size: 16px; color: #4A505E">✕</button>
+</div>
+<div style="padding: 22px 40px 32px; display: flex; flex-direction: column; gap: 22px; max-width: 760px">
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 12px; font-weight: 600; color: #5B6170; text-transform: uppercase; letter-spacing: 0.04em">Look</h3>
+<div style="border: 1px solid #E3E6EB; border-radius: 8px">
+<div class="sr" style="border-top: 0"><span class="ic"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor"/></svg></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px">Appearance</span><span style="font-size: 12px; color: #5B6170">System follows the Windows setting</span></span><span role="radiogroup" aria-label="Appearance" style="display: inline-flex; border: 1px solid #E3E6EB; border-radius: 6px; background: #F7F8FA; padding: 2px; gap: 2px"><button type="button" class="seg on" role="radio" aria-checked="true">System</button><button type="button" class="seg" role="radio" aria-checked="false">Light</button><button type="button" class="seg" role="radio" aria-checked="false">Dark</button></span></div>
+<div class="sr"><span class="ic"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5h9M8 3v2M6 5c0 4 3 7 6 8M11 5c-1 4-4 7-7 8M13 21l4-10 4 10M14.5 17h5"/></svg></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px">Language</span><span style="font-size: 12px; color: #5B6170">Changes at once</span></span><button type="button" class="sel">Same as Windows<span aria-hidden="true">⌄</span></button></div>
+</div>
+</section>
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 12px; font-weight: 600; color: #5B6170; text-transform: uppercase; letter-spacing: 0.04em">Starting and closing</h3>
+<div style="border: 1px solid #E3E6EB; border-radius: 8px">
+<div class="sr" style="border-top: 0"><span class="ic"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v9M7 6a8 8 0 1 0 10 0"/></svg></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px">Open at sign-in</span><span style="font-size: 12px; color: #5B6170">So plans and update checks run without opening it yourself</span></span><span role="switch" aria-checked="true" aria-label="Open at sign-in" class="sw" style="background: #2457D6; justify-content: flex-end"><span style="width: 14px; height: 14px; border-radius: 50%; background: #FFFFFF"></span></span></div>
+<div class="sr"><span class="ic"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M15 15h3"/></svg></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px">Start in the tray</span><span style="font-size: 12px; color: #5B6170">At sign-in the window stays closed</span></span><span role="switch" aria-checked="true" aria-label="Start in the tray" class="sw" style="background: #2457D6; justify-content: flex-end"><span style="width: 14px; height: 14px; border-radius: 50%; background: #FFFFFF"></span></span></div>
+<div class="sr"><span class="ic"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px">Closing the window</span><span style="font-size: 12px; color: #5B6170">Keeping it in the tray lets running jobs and plans finish</span></span><button type="button" class="sel">Keep in the tray<span aria-hidden="true">⌄</span></button></div>
+</div>
+</section>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

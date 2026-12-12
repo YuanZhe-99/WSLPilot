@@ -7,14 +7,11 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-
-	"github.com/YuanZhe-99/WSLPilot/internal/capability"
-	"github.com/YuanZhe-99/WSLPilot/internal/wsl"
 )
 
 // TestScreenshots renders every page, the settings sheet and dark mode
 // with fixture data into $WSLPILOT_SHOTS, for checking the layout by eye
-// against design/.
+// against the design.
 func TestScreenshots(t *testing.T) {
 	dir := os.Getenv("WSLPILOT_SHOTS")
 	if dir == "" {
@@ -22,61 +19,71 @@ func TestScreenshots(t *testing.T) {
 	}
 	os.MkdirAll(dir, 0o755)
 	a, _, _ := testApp(t)
-	r := capability.Report{WSL: wsl.Version{WSL: "3.0.3.0", Kernel: "6.18.54.1-1"}, Distros: []string{"Debian", "wslpilot-test-d1"}}
-	r.WSLc.Client.Version = "3.0.3.0"
-	a.report = &r
-	tt := ui.NewTester(a.View, 1280, 800)
+	withWSLc(a)
+	a.k.Projects.Save(demoProject(t))
+	writeVersions(t, a, "wslpilot-test-vhd", 3)
+	tt := ui.NewTester(a.View, 1440, 900)
 	shot := func(name string) {
-		for i := 0; i < 30; i++ {
-			drain()
-			tt.Frame()
+		frames(tt, 30)
+		f, err := os.Create(filepath.Join(dir, name+".png"))
+		if err != nil {
+			t.Fatal(err)
 		}
-		f, _ := os.Create(filepath.Join(dir, name+".png"))
 		png.Encode(f, tt.Image())
 		f.Close()
 	}
 	pages := func(suffix string) {
-		a.page = PageDashboard
+		a.show(PageDashboard)
 		shot("dashboard" + suffix)
-		a.page = PageWSL
+		a.show(PageWSL)
 		settle(t, tt, func() bool { return len(a.wsl.distros) > 0 })
-		a.selectDistro("Debian")
+		a.wsl.sel.Set("Debian")
 		shot("wsl" + suffix)
-		a.wsl.compactOpen = true
+		a.openWSLDialog("compact", "Debian")
 		shot("wsl-compact" + suffix)
-		a.wsl.compactOpen = false
-		a.wsl.settingsFor = "Debian"
+		a.wsl.open.Set(false)
+		a.distroSettings("Debian", 0)
 		shot("distro-settings" + suffix)
-		a.wsl.settingsFor = ""
-		a.page = PageWSLc
+		a.wsl.settingsFor.Set("")
+		a.show(PageWSLc)
 		settle(t, tt, func() bool { return a.ctr.loaded })
-		a.ctr.csel = 0
+		a.ctr.sel.Set(a.ctr.visible()[0].ID)
 		shot("containers" + suffix)
-		a.ctr.tab = 1
+		a.ctr.tab.Set(1)
 		shot("images" + suffix)
-		a.ctr.tab = 0
-		a.page = PageCompose
+		a.ctr.tab.Set(0)
+		a.show(PageCompose)
+		a.cmp.sel.Set("")
+		settle(t, tt, func() bool { return a.cmp.loaded })
+		shot("compose-list" + suffix)
+		a.cmp.sel.Set(a.cmp.projects[0].ID)
 		shot("compose" + suffix)
-		a.page = PageVolumes
+		a.show(PageVolumes)
 		settle(t, tt, func() bool { return a.vol.loaded })
-		a.vol.sel = 1
 		shot("volumes" + suffix)
-		a.page = PageBackups
-		settle(t, tt, func() bool { return a.bk.loaded })
+		a.openImport()
+		shot("volumes-import" + suffix)
+		a.vol.importing.Set(false)
+		a.show(PageBackups)
+		settle(t, tt, func() bool { return a.bk.loaded && len(a.bk.groups) > 0 })
+		a.bk.gsel.Set(groupKey(a.bk.groups[0]))
 		shot("backups" + suffix)
-		a.bk.view = 1
+		a.bk.view.Set(1)
 		shot("plans" + suffix)
-		a.bk.view = 0
-		a.page = PageTerminal
+		a.bk.view.Set(0)
+		a.show(PageTerminal)
 		shot("terminal" + suffix)
-		a.page = PageTasks
+		a.show(PageTasks)
 		shot("tasks" + suffix)
-		a.page = PageDashboard
-		for _, s := range []settingsSection{setGeneral, setBackups, setContainers, setAbout} {
-			a.openSettings(s)
-			shot("settings-" + itoa(int(s)) + suffix)
+		a.show(PageDashboard)
+		for _, sec := range []settingsSection{setGeneral, setBackups, setContainers, setAbout} {
+			a.openSettings(sec)
+			shot("settings-" + itoa(int(sec)) + suffix)
 		}
-		a.settingsOpen = false
+		a.settingsOpen.Set(false)
+		a.palette.open.Set(true)
+		shot("palette" + suffix)
+		a.palette.open.Set(false)
 	}
 	pages("")
 	tt.SetDark(true)

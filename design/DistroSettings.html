@@ -2,90 +2,107 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Debian settings</title>
+<title>Distribution settings</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
 <style>
 body{margin:0}
-a{color:#0B5CD5}a:hover{color:#08449E}
+a{color:#2457D6}a:hover{color:#1C46B0}
+.nv{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 10px;border-radius:6px;text-decoration:none;color:#17181C;font-size:14px}
+.nv:hover{background:#E3E7EE;color:#17181C}
+.nv.on{background:#FFFFFF;font-weight:600;box-shadow:inset 3px 0 0 #2457D6,0 1px 2px rgba(16,24,40,.08)}
+.ct{margin-left:auto;font-size:12px;color:#5B6170;font-weight:400}
+.sec{font-size:12px;font-weight:600;color:#5B6170;padding:14px 10px 4px}
+.wb{width:44px;height:36px;display:inline-flex;align-items:center;justify-content:center;color:#4A505E;border:0;background:transparent}
+.btn{min-height:32px;padding:0 14px;border-radius:6px;border:1px solid #DADEE5;background:#FFFFFF;color:#17181C;font:inherit;font-size:14px;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.btn.pri{background:#2457D6;border-color:#2457D6;color:#FFFFFF;font-weight:600}
+.tile{display:flex;flex-direction:column;gap:6px;padding:16px;border:1px solid #E3E6EB;border-radius:8px;background:#FFFFFF;text-decoration:none;color:#17181C}
+.tile:hover{border-color:#C9D3E6;color:#17181C}
+.fr{display:flex;align-items:center;gap:16px;padding:10px 14px;border-top:1px solid #F0F2F5;font-size:14px}
+.fr:first-of-type{border-top:0}
+.grp{border:1px solid #E3E6EB;border-radius:8px;display:flex;flex-direction:column}
+.inp{min-height:30px;width:220px;padding:0 10px;border:1px solid #DADEE5;border-bottom-color:#8A90A0;border-radius:4px;font:inherit;font-size:13px;font-family:'Cascadia Mono',Consolas,monospace;box-sizing:border-box;background:#FFFFFF;color:#17181C}
+.sw{width:40px;height:20px;border-radius:99px;display:inline-flex;align-items:center;padding:0 3px;box-sizing:border-box;flex:none}
+.idx{display:block;padding:7px 10px;border-radius:6px;font-size:13px;color:#4A505E;text-decoration:none}
+.idx.on{background:#F1F3F6;color:#17181C;font-weight:600}
 </style>
 </head>
 <body>
-<div style="font-family: 'Segoe UI Variable', 'Segoe UI', Inter, system-ui, sans-serif; color: #1B1B1F; background: #F6F7F9; min-height: 860px; display: flex; flex-wrap: wrap">
-<nav aria-label="Main" style="flex: 1 1 220px; max-width: 248px; background: #EEF1F6; border-right: 1px solid #E1E5EC; padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
-<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px">
-<img src="../resources/icon.png" alt="" style="width: 28px; height: 28px">
-<span style="font-size: 16px; font-weight: 600">WSLPilot</span>
+<div style="font-family: 'Segoe UI Variable Text', 'Segoe UI', Inter, system-ui, sans-serif; color: #17181C; background: #EEF1F5; min-height: 820px; display: flex; flex-wrap: wrap; padding: 0 8px 8px 0; box-sizing: border-box">
+
+<nav aria-label="Main" style="flex: 1 1 232px; max-width: 232px; padding: 14px 10px 10px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 2px 8px 12px"><img src="/_blob/5f9e6ebf7d1946ef22ac364ae2efc5a3" alt="" style="width: 26px; height: 26px"><span style="font-size: 15px; font-weight: 650">WSLPilot</span></div>
+<a href="#" style="display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 10px; margin-bottom: 8px; border-radius: 6px; background: #FFFFFF; border: 1px solid #DFE3EA; color: #5B6170; font-size: 13px; text-decoration: none"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Search or run<span style="margin-left: auto; font-size: 11px; border: 1px solid #DFE3EA; border-radius: 4px; padding: 0 5px">Ctrl K</span></a>
+<a class="nv" href="index.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Dashboard</a>
+<div class="sec">Workloads</div>
+<a class="nv on" href="WSL.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg>WSL<span class="ct">3</span></a>
+<a class="nv" href="Containers.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Containers<span class="ct">3 / 5</span></a>
+<a class="nv" href="Compose.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Compose<span class="ct">2</span></a>
+<div class="sec">Data</div>
+<a class="nv" href="Volumes.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Volumes<span class="ct">4</span></a>
+<a class="nv" href="Backups.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>Backups</a>
+<div class="sec">Tools</div>
+<a class="nv" href="#"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7l5 5-5 5M12 17h7"/></svg>Terminal</a>
+<a class="nv" href="#"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Tasks<span style="margin-left: auto; font-size: 11px; font-weight: 600; color: #FFFFFF; background: #2457D6; border-radius: 99px; padding: 1px 7px">1</span></a>
+<div style="flex-grow: 1; min-height: 16px"></div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px; font-size: 12px; color: #4A505E"><span style="width: 8px; height: 8px; border-radius: 50%; background: #1E7B3E"></span>WSL 3.0.3 · ready</div>
+<div style="display: flex; align-items: center; gap: 2px; padding: 0 2px">
+<a class="nv" href="Settings.html" style="flex: 1"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Settings</a>
+<a class="nv" href="DashboardDark.html" aria-label="Switch to dark appearance"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></a>
 </div>
-<a href="index.html" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Dashboard</a>
-<a href="WSL.html" aria-current="page" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; background: #DCE6F7; color: #0B4FB8; font-size: 14px; font-weight: 600"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg>WSL</a>
-<a href="Containers.html" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Containers</a>
-<a href="Compose.html" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Compose</a>
-<a href="Volumes.html" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Volumes</a>
-<a href="Backups.html" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>Backups</a>
-<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7l5 5-5 5M12 17h7"/></svg>Terminal</a>
-<div style="flex-grow: 1; min-height: 24px"></div>
-<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h6"/></svg>Tasks<span style="margin-left: auto; background: #0B5CD5; color: #FFFFFF; font-size: 12px; font-weight: 600; border-radius: 10px; padding: 1px 8px">1</span></a>
-<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-decoration: none; color: #1B1B1F; font-size: 14px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Settings</a>
 </nav>
-<main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
-<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px">
-<div style="flex-grow: 1; display: flex; flex-direction: column; gap: 6px">
-<a href="WSL.html" style="font-size: 13px; text-decoration: none">WSL distributions</a>
-<h1 style="margin: 0; font-size: 26px; font-weight: 600">Debian settings</h1>
+
+<main style="flex: 999 1 560px; min-width: 0; margin-top: 8px; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 8px; box-shadow: 0 1px 3px rgba(16,24,40,.06); display: flex; flex-direction: column">
+<header style="display: flex; align-items: center; gap: 10px; padding: 0 0 0 28px; min-height: 64px; flex-wrap: wrap">
+<div style="flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; padding: 10px 0">
+<nav aria-label="Breadcrumb" style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #5B6170"><a href="WSL.html" style="text-decoration: none; color: #5B6170">WSL</a><span aria-hidden="true">›</span><a href="WSL.html" style="text-decoration: none; color: #5B6170; display: inline-flex; align-items: center; gap: 6px"><span style="width: 16px; height: 16px; border-radius: 4px; background: #F9E3E9; color: #A3123A; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 10px">D</span>Debian</a></nav>
+<h1 style="margin: 0; font-size: 22px; font-weight: 650">Settings</h1>
 </div>
-<div role="group" aria-label="Settings scope" style="display: flex; background: #E9ECF1; border-radius: 8px; padding: 3px">
-<button type="button" aria-pressed="true" style="min-height: 32px; padding: 0 14px; border: 0; border-radius: 6px; background: #FFFFFF; color: #1B1B1F; font: inherit; font-size: 13px; font-weight: 600">This distribution</button>
-<a href="WSLConfig.html" style="display: flex; align-items: center; min-height: 32px; padding: 0 14px; border-radius: 6px; color: #3D4555; font-size: 13px; text-decoration: none">All of WSL</a>
+<div role="tablist" aria-label="Which settings" style="display: inline-flex; border: 1px solid #E3E6EB; border-radius: 6px; background: #F7F8FA; padding: 2px; gap: 2px">
+<button type="button" role="tab" aria-selected="true"  style="min-height: 28px; padding: 0 12px; border: 0; border-radius: 4px; font: inherit; font-size: 13px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(16,24,40,.12)">This distribution</button>
+<button type="button" role="tab" aria-selected="false"  style="min-height: 28px; padding: 0 12px; border: 0; border-radius: 4px; font: inherit; font-size: 13px; background: transparent; box-shadow: none">All of WSL</button>
 </div>
-</div>
-<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
-<div style="flex: 3 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
-<section aria-label="Startup" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 6px 18px">
-<h2 style="margin: 12px 0 4px; font-size: 13px; font-weight: 600; color: #596070">Startup</h2>
-<label style="display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid #EDEFF3"><span style="flex-grow: 1; font-size: 14px">Use systemd<span style="display: block; font-size: 12px; color: #596070">Needed by many services, such as snap, Docker-style daemons and timers</span></span><span style="font-size: 11px; font-weight: 600; color: #6B4A00; background: #FDF3D8; border-radius: 8px; padding: 1px 8px">Changed</span><input type="checkbox" role="switch" checked style="width: 22px; height: 22px; accent-color: #0B5CD5"></label>
-<label style="display: flex; align-items: center; gap: 16px; padding: 12px 0"><span style="flex-grow: 1; font-size: 14px">Run a command at startup<span style="display: block; font-size: 12px; color: #596070">Runs as root each time Debian starts</span></span><input type="text" placeholder="None" style="width: 220px; min-height: 34px; padding: 0 10px; border: 1px solid #D5DAE2; border-radius: 6px; font: inherit; font-size: 13px"></label>
-</section>
-<section aria-label="Sign-in" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 6px 18px">
-<h2 style="margin: 12px 0 4px; font-size: 13px; font-weight: 600; color: #596070">Sign-in</h2>
-<label style="display: flex; align-items: center; gap: 16px; padding: 12px 0"><span style="flex-grow: 1; font-size: 14px">Default user<span style="display: block; font-size: 12px; color: #596070">Who you are when a terminal opens</span></span><select style="width: 220px; min-height: 34px; padding: 0 8px; border: 1px solid #D5DAE2; border-radius: 6px; font: inherit; font-size: 13px; background: #FFFFFF"><option>yuan</option><option>root</option></select></label>
-</section>
-<section aria-label="Windows integration" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 6px 18px">
-<h2 style="margin: 12px 0 4px; font-size: 13px; font-weight: 600; color: #596070">Windows integration</h2>
-<label style="display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid #EDEFF3"><span style="flex-grow: 1; font-size: 14px">Run Windows programs from Linux<span style="display: block; font-size: 12px; color: #596070">For example notepad.exe or code . from a terminal</span></span><input type="checkbox" role="switch" checked style="width: 22px; height: 22px; accent-color: #0B5CD5"></label>
-<label style="display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid #EDEFF3"><span style="flex-grow: 1; font-size: 14px">Add Windows folders to the Linux PATH<span style="display: block; font-size: 12px; color: #596070">Turning this off can speed up command lookups</span></span><span style="font-size: 11px; font-weight: 600; color: #6B4A00; background: #FDF3D8; border-radius: 8px; padding: 1px 8px">Changed</span><input type="checkbox" role="switch" style="width: 22px; height: 22px; accent-color: #0B5CD5"></label>
-<label style="display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid #EDEFF3"><span style="flex-grow: 1; font-size: 14px">Mount Windows drives<span style="display: block; font-size: 12px; color: #596070">C: appears as /mnt/c</span></span><input type="checkbox" role="switch" checked style="width: 22px; height: 22px; accent-color: #0B5CD5"></label>
-<label style="display: flex; align-items: center; gap: 16px; padding: 12px 0"><span style="flex-grow: 1; font-size: 14px">Keep Linux permissions on Windows files<span style="display: block; font-size: 12px; color: #596070">Lets chmod and chown work on /mnt/c files</span></span><input type="checkbox" role="switch" style="width: 22px; height: 22px; accent-color: #0B5CD5"></label>
-</section>
-<section aria-label="Network and time" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 6px 18px">
-<h2 style="margin: 12px 0 4px; font-size: 13px; font-weight: 600; color: #596070">Network and time</h2>
-<label style="display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid #EDEFF3"><span style="flex-grow: 1; font-size: 14px">Host name<span style="display: block; font-size: 12px; color: #596070">Leave empty to use this PC's name</span></span><input type="text" placeholder="DESKTOP-YUAN" style="width: 220px; min-height: 34px; padding: 0 10px; border: 1px solid #D5DAE2; border-radius: 6px; font: inherit; font-size: 13px"></label>
-<label style="display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid #EDEFF3"><span style="flex-grow: 1; font-size: 14px">Manage DNS settings automatically<span style="display: block; font-size: 12px; color: #596070">Turn off to edit /etc/resolv.conf yourself</span></span><input type="checkbox" role="switch" checked style="width: 22px; height: 22px; accent-color: #0B5CD5"></label>
-<label style="display: flex; align-items: center; gap: 16px; padding: 12px 0"><span style="flex-grow: 1; font-size: 14px">Use the Windows time zone</span><input type="checkbox" role="switch" checked style="width: 22px; height: 22px; accent-color: #0B5CD5"></label>
-</section>
-</div>
-<aside style="flex: 2 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
-<section aria-label="Pending changes" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
-<h2 style="margin: 0; font-size: 15px; font-weight: 600">2 changes to save</h2>
-<pre style="margin: 0; background: #F6F7F9; border-radius: 8px; padding: 10px 12px; font-family: 'Cascadia Mono', 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; line-height: 1.7; overflow-x: auto"><span style="color: #596070">[boot]</span>
-<span style="color: #1F7A3D">+ systemd = true</span>
-<span style="color: #596070">[interop]</span>
-<span style="color: #B42318">- appendWindowsPath = true</span>
-<span style="color: #1F7A3D">+ appendWindowsPath = false</span></pre>
-<p style="margin: 0; font-size: 12px; color: #596070">Only these lines change. Your comments and other settings stay, and the current file is backed up first.</p>
-<p style="margin: 0; font-size: 13px; color: #3D4555">Takes effect after Debian restarts.</p>
-<div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap">
-<button type="button" style="min-height: 36px; padding: 0 14px; border-radius: 6px; border: 1px solid #D5DAE2; background: #FFFFFF; color: #1B1B1F; font: inherit; font-size: 13px">Save</button>
-<button type="button" style="min-height: 36px; padding: 0 14px; border-radius: 6px; border: 1px solid #0B5CD5; background: #0B5CD5; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600">Save and restart Debian</button>
+<div style="display: flex; align-self: flex-start; margin-left: 8px; border-left: 1px solid #EDEFF3"><button type="button" class="wb" aria-label="Minimize">—</button><button type="button" class="wb" aria-label="Maximize">▢</button><button type="button" class="wb" aria-label="Close">✕</button></div>
+</header>
+
+<div style="flex: 1; display: flex; flex-wrap: wrap; gap: 28px; padding: 8px 28px 0">
+<nav aria-label="Sections" style="flex: 0 0 170px; display: flex; flex-direction: column; gap: 2px; padding-top: 4px">
+<a class="idx on" href="#">Boot</a><a class="idx" href="#">Windows drives</a><a class="idx" href="#">Network</a><a class="idx" href="#">Windows programs</a><a class="idx" href="#">User</a>
+<div style="margin-top: 18px; padding: 10px; font-size: 12px; color: #5B6170; line-height: 1.5; border-top: 1px solid #EDEFF3">Reads and writes <span style="font-family: 'Cascadia Mono', Consolas, monospace; color: #17181C">/etc/wsl.conf</span>. Only changed lines are rewritten.<br><a href="#" style="text-decoration: none; font-weight: 600">Edit the file directly</a></div>
+</nav>
+
+<div style="flex: 999 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 18px; padding-bottom: 20px">
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Boot</h2>
+<div class="grp">
+<div class="fr"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span>Use systemd</span><span style="font-size: 12px; color: #5B6170">Starts services the way a regular Linux machine does</span></span><span role="switch" aria-checked="true" aria-label="Use systemd" class="sw" style="background: #2457D6; justify-content: flex-end"><span style="width: 14px; height: 14px; border-radius: 50%; background: #FFFFFF"></span></span></div>
+<div class="fr" style="background: #F7F9FE"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="display: flex; align-items: center; gap: 8px">Command at start<span style="font-size: 11px; font-weight: 600; color: #1C46B0; background: #E8EEFC; border-radius: 99px; padding: 0 7px">Changed</span></span><span style="font-size: 12px; color: #5B6170">Runs as root each time Debian starts</span></span><input class="inp" aria-label="Command at start" value="service cron start"></div>
 </div>
 </section>
-<section aria-label="Advanced" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
-<h2 style="margin: 0; font-size: 15px; font-weight: 600">Advanced</h2>
-<p style="margin: 0; font-size: 13px; color: #3D4555">This file also has a setting not shown above: <code style="font-family: 'Cascadia Mono', ui-monospace, monospace; font-size: 12px; background: #F6F7F9; padding: 1px 5px; border-radius: 4px">[gpu] enabled</code>. It is kept as it is.</p>
-<button type="button" style="align-self: flex-start; min-height: 34px; padding: 0 12px; border-radius: 6px; border: 1px solid #D5DAE2; background: #FFFFFF; color: #1B1B1F; font: inherit; font-size: 13px">Edit /etc/wsl.conf directly…</button>
-<button type="button" style="align-self: flex-start; min-height: 34px; padding: 0 12px; border-radius: 6px; border: 1px solid #D5DAE2; background: #FFFFFF; color: #1B1B1F; font: inherit; font-size: 13px">Restore an earlier version…</button>
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Windows drives</h2>
+<div class="grp">
+<div class="fr"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span>Mount Windows drives</span><span style="font-size: 12px; color: #5B6170">C: and the others appear under the folder below</span></span><span role="switch" aria-checked="true" aria-label="Mount Windows drives" class="sw" style="background: #2457D6; justify-content: flex-end"><span style="width: 14px; height: 14px; border-radius: 50%; background: #FFFFFF"></span></span></div>
+<div class="fr"><span style="flex: 1">Folder</span><input class="inp" aria-label="Mount folder" value="/mnt/"></div>
+<div class="fr" style="background: #F7F9FE"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="display: flex; align-items: center; gap: 8px">Mount options<span style="font-size: 11px; font-weight: 600; color: #1C46B0; background: #E8EEFC; border-radius: 99px; padding: 0 7px">Changed</span></span><span style="font-size: 12px; color: #5B6170">metadata keeps Linux permissions on Windows files</span></span><input class="inp" aria-label="Mount options" value="metadata,umask=22"></div>
+</div>
 </section>
-</aside>
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Network</h2>
+<div class="grp">
+<div class="fr"><span style="flex: 1">Host name</span><input class="inp" aria-label="Host name" value="debian-dev"></div>
+<div class="fr"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span>Write /etc/hosts</span><span style="font-size: 12px; color: #5B6170">Turn off to keep a hosts file of your own</span></span><span role="switch" aria-checked="true" aria-label="Write /etc/hosts" class="sw" style="background: #2457D6; justify-content: flex-end"><span style="width: 14px; height: 14px; border-radius: 50%; background: #FFFFFF"></span></span></div>
+<div class="fr"><span style="flex: 1">Write /etc/resolv.conf</span><span role="switch" aria-checked="false" aria-label="Write /etc/resolv.conf" class="sw" style="border: 1px solid #8A90A0"><span style="width: 12px; height: 12px; border-radius: 50%; background: #5B6170"></span></span></div>
+</div>
+</section>
+</div>
+</div>
+
+<div style="position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 28px; border-top: 1px solid #E3E6EB; background: #FFFFFF; border-radius: 0 0 8px 8px">
+<span style="width: 28px; height: 28px; border-radius: 50%; background: #E8EEFC; color: #1C46B0; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center">2</span>
+<span style="flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 600">2 changes not saved</span><span style="font-size: 12px; color: #5B6170">The file is backed up first. Debian restarts to use them (1 terminal is open).</span></span>
+<button type="button" class="btn">Discard</button>
+<button type="button" class="btn pri">Save and restart Debian</button>
 </div>
 </main>
 </div>

@@ -16,6 +16,7 @@ import (
 	"image/png"
 	"os"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -47,8 +48,8 @@ func main() {
 
 // write renders icon at size pixels into path.
 func write(icon *ui.SVG, dst string, size int) {
-	black := render(icon, ui.Hex("#000000"), size)
-	white := render(icon, ui.Hex("#FFFFFF"), size)
+	black := render(icon, s.Hex("#000000"), size)
+	white := render(icon, s.Hex("#FFFFFF"), size)
 	out := matte(black, white)
 	f, err := os.Create(dst)
 	if err != nil {
@@ -64,12 +65,13 @@ func write(icon *ui.SVG, dst string, size int) {
 }
 
 // render draws icon at size×size device pixels over a solid background.
-func render(icon *ui.SVG, bg ui.Color, size int) *image.RGBA {
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Background(bg).Children(func() {
-			ui.Image(c, icon).Width(float32(size)).Height(float32(size))
+func render(icon *ui.SVG, bg s.Color, size int) *image.RGBA {
+	n := float32(size)
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(bg)).Children(func() {
+			ui.Image(icon).Style(s.Size(n, s.Length(n)))
 		})
-	}, size, size)
+	}, n, n)
 	tt.SetScale(1)
 	tt.Frame()
 	return tt.Image()

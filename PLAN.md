@@ -1,6 +1,6 @@
 # PLAN：WSLPilot — 剩余工作
 
-> 更新日期：2026-11-06（0.1.4：整帧绘制以避开 MyGo 局部重绘问题、WSL 容器清理）
+> 更新日期：2026-12-11（界面 2.0 与 MyGo 1.0 迁移已实现）
 > 本文只放**尚未完成的工作与待决定事项**。已实现的行为、格式与契约都在 `doc/en-us/`，这里不再重复。全部完成后删除本文件。
 
 ## 0. 已决定（2026-11-05）
@@ -25,7 +25,19 @@
 **待用户决定**是否购买证书或使用云签名服务；确定后在 `release.yml` 中加入签名步骤（证书或凭据放 GitHub secret）。
 自动更新的完整性已由 MyGo 的 Ed25519 签名保证，不依赖 Authenticode。
 
-## 3. 后续功能
+## 3. 界面 2.0 与 MyGo 1.0 迁移（0.2.0 已实现）
+
+设计稿已于 2026-12-11 确认（<https://claude.ai/artifact/MMTirYFbdSDBHJXLAA6UTt>，导出在 `design/`）；用户决定基于 `v1.0.0-beta.11` 迁移。
+`internal/gui` 已按设计稿重写，行为与规则见 `doc/*/gui.md`、`architecture.md`、`upstream.md`（MyGo 1.0）。剩余：
+
+| 项目 | 说明 |
+|---|---|
+| 原生窗口补充检查 | 侧边栏后面的 Mica 背景（自动化截图不含背景）、深色外观、Compose / 备份 / 计划页面与各对话框、托盘恢复后的显示；安装包构建。 |
+| `MYGO_PARTIAL=0` | 1.0 仍读取该变量；需在托盘放置后重测局部重绘，确认不再需要时删除 `internal/earlyenv` 中的设置。 |
+| MyGo 1.0 正式版 | 发布后升级（`go get` 本体与工具、`migrate-ui`、完整验证），并删除 `upstream.md` 中仅属于 beta 的记录（如 `command.Palette` 的未跟踪读取）。 |
+| WSL 3.0.5.0 | 本机已更新到 WSL 3.0.5.0（界面提示“比测试过的版本新”）；需重新采集测试数据并运行实机测试后加入已测试列表。 |
+
+## 4. 后续功能
 
 - wpbk 仓库在界面中修改密码（`wpbk.Repo.ChangePassword` 已实现，界面入口未做）。
 - M8 原生 Compose：上游发布 `wsl compose` / `wslc compose` 后实现 `compose.Native`，并提供确认后才执行、失败回滚的“迁移 Backend”向导

@@ -2,357 +2,263 @@ package gui
 
 import (
 	"runtime"
+	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-// Type scale and layout tokens (doc/en-us/gui.md: body 14, nothing below 12).
+// The design's layout tokens (doc/en-us/gui.md, "Design"): spacing on a
+// 4-point grid, radii of 4 for controls, 8 for cards and 12 for sheets.
 const (
-	sizeSmall   float32 = 12
+	sp1 float32 = 4
+	sp2 float32 = 8
+	sp3 float32 = 12
+	sp4 float32 = 16
+	sp5 float32 = 24
+	sp6 float32 = 32
+
+	radiusControl float32 = 4
+	radiusCard    float32 = 8
+	radiusSheet   float32 = 12
+
+	sidebarWidth  float32 = 232
+	railWidth     float32 = 56 // the sidebar folded to its icons
+	railButton    float32 = 36
+	paneMargin    float32 = 8  // around the pane, where Mica shows
+	paneHeaderH   float32 = 64 // the pane's header, which is the title bar
+	panePadX      float32 = 24
+	navRowH       float32 = 32
+	navIconSize   float32 = 16
+	winButtonW    float32 = 44 // a window button the view draws on Windows
+	winButtonH    float32 = 32
+	winGlyph      float32 = 10
+	masterWidth   float32 = 280 // the list of a master–detail page
+	asideWidth    float32 = 320 // the column beside a page's main column
+	dialogWidth   float32 = 520
+	drawerWidth   float32 = 420
+	editorHeight  float32 = 360
+	rowH          float32 = 44 // a row of a list
+	tileSmall     float32 = 28 // an identity tile in a list
+	tileLarge     float32 = 52 // an identity tile in a hero
+	barH          float32 = 8
+	settingsNavW  float32 = 248
+	settingsRowH  float32 = 56
+	rowControlW   float32 = 220
+	consoleHeight float32 = 260
+
+	sizeTitle   float32 = 22 // a page's title
+	sizeObject  float32 = 20 // an object's name in its hero
+	sizeHeading float32 = 15 // a card's title
 	sizeBody    float32 = 14
-	sizeTitle   float32 = 22
-	sizeHeading float32 = 15
-	sizeStat    float32 = 24
-
-	gap      float32 = 12
-	smallGap float32 = 6
-
-	cardRadius  float32 = 10
-	cardPadding float32 = 16
-
-	sidebarWidth float32 = 232
-	railWidth    float32 = 56 // the sidebar folded to its icons
-	railButton   float32 = 38 // a page's button in the rail
-	navRowH      float32 = 38
-	navIconSize  float32 = 16
-	appIconSize  float32 = 26
-
-	paneMargin  float32 = 8  // around the pane, from the window's edges (half of it beside the sidebar, as Kyokai)
-	paneRadius  float32 = 12 // the pane's corners where the window is rounder (paneCorner)
-	paneTight   float32 = 4  // the pane's corners on Windows and Linux (paneCorner)
-	paneHeaderH float32 = 52 // the pane's header, which is the window's title bar
-	panePadX    float32 = 24 // the pane's body, from its sides
-	paneButton  float32 = 30 // an icon button in the header or sidebar
-
-	winButtonW float32 = 44 // a window button the view draws on Windows
-	winButtonH float32 = 32
-	winGlyph   float32 = 10
-
-	detailWidth  float32 = 400
-	dialogWidth  float32 = 540
-	editorHeight float32 = 360
-	tableRowH    float32 = 40
-	barH         float32 = 8
+	sizeSmall   float32 = 13
+	sizeEyebrow float32 = 12 // uppercase section labels
+	sizeStat    float32 = 28 // a KPI tile's number
 )
 
-// Shadows and fixed colors.
-var (
-	paneShadow     = ui.RGBA(16, 24, 40, 0.07)
-	closeHover     = ui.RGB(196, 43, 28)
-	closeHoverText = ui.RGB(255, 255, 255)
-	sheetScrim     = ui.RGBA(0, 0, 0, 0.4)
-	sheetShadow    = ui.RGBA(0, 0, 0, 0.3)
-	scrimGlyph     = ui.RGB(244, 245, 247)
-	scrimHover     = ui.RGBA(255, 255, 255, 0.14)
-	reclaimColor   = ui.Hex("#F2C14E")
-	consoleBg      = ui.Hex("#17181C")
-	consoleText    = ui.Hex("#E6E7EA")
-	consoleWarn    = ui.Hex("#F2B04E")
-	consoleErr     = ui.Hex("#FF7B72")
-)
+// sq is a square of side v.
+func sq(v float32) s.Attr { return s.Size(v, s.Length(v)) }
 
 // ownWindowButtons: on Windows the view draws minimize, maximize and close
-// in the pane's header (the system title bar is hidden).
+// at the end of the pane header (the title bar is hidden).
 var ownWindowButtons = runtime.GOOS == "windows"
 
-// windowBase is the window's color where it has no material.
-func windowBase(t *ui.Theme) ui.Color {
-	if t.Dark {
-		return ui.Hex("#111113")
+// The design's colors, light and dark (doc/en-us/gui.md, "Design").
+var (
+	colMica       = s.LightDark(s.Hex("#EEF1F5"), s.Hex("#1A1B1F"))
+	colPane       = s.LightDark(s.Hex("#FFFFFF"), s.Hex("#24252A"))
+	colInset      = s.LightDark(s.Hex("#F7F8FA"), s.Hex("#202126"))
+	colInk        = s.LightDark(s.Hex("#17181C"), s.Hex("#EDEEF1"))
+	colMuted      = s.LightDark(s.Hex("#5B6170"), s.Hex("#A6ACB8"))
+	colMuted2     = s.LightDark(s.Hex("#4A505E"), s.Hex("#B9BEC8"))
+	colBorder     = s.LightDark(s.Hex("#E3E6EB"), s.Hex("#34363D"))
+	colLine       = s.LightDark(s.Hex("#F0F2F5"), s.Hex("#2E3036"))
+	colHover      = s.LightDark(s.Hex("#F1F3F6"), s.Hex("#2E3036"))
+	colPressed    = s.LightDark(s.Hex("#E3E7EE"), s.Hex("#34363D"))
+	colAccent     = s.LightDark(s.Hex("#2457D6"), s.Hex("#7AA2F7"))
+	colOnAccent   = s.LightDark(s.Hex("#FFFFFF"), s.Hex("#0E1A33"))
+	colAccentSoft = s.LightDark(s.Hex("#E8EEFC"), s.Hex("#263252"))
+	colAccentInk  = s.LightDark(s.Hex("#1C46B0"), s.Hex("#A9C3FF"))
+	colAccentTint = s.LightDark(s.Hex("#F4F7FE"), s.Hex("#222B40"))
+	colGood       = s.LightDark(s.Hex("#1E7B3E"), s.Hex("#4CC37A"))
+	colGoodSoft   = s.LightDark(s.Hex("#E6F4EA"), s.Hex("#1F3328"))
+	colWarn       = s.LightDark(s.Hex("#B86E00"), s.Hex("#E8A33A"))
+	colWarnInk    = s.LightDark(s.Hex("#8A5300"), s.Hex("#F2C46B"))
+	colWarnSoft   = s.LightDark(s.Hex("#FCF0D9"), s.Hex("#3A2F1B"))
+	colDanger     = s.LightDark(s.Hex("#B42318"), s.Hex("#F28B82"))
+	colDangerSoft = s.LightDark(s.Hex("#FDECEA"), s.Hex("#3D2220"))
+	colReclaim    = s.Hex("#E7B44A")
+	colOnDisk     = s.LightDark(s.Hex("#C9D3E6"), s.Hex("#4A5060"))
+	colTrack      = s.LightDark(s.Hex("#EDEFF3"), s.Hex("#303238"))
+	colConsole    = s.Hex("#16171B")
+	colConsoleInk = s.Hex("#D9DCE3")
+	colConsoleDim = s.Hex("#8B91A0")
+	colConsoleErr = s.Hex("#F28B82")
+	colScrim      = s.RGBA(10, 12, 18, 0.38)
+	colShadow     = s.LightDark(s.RGBA(16, 24, 40, 0.08), s.RGBA(0, 0, 0, 0.35))
+	colCloseHover = s.RGB(196, 43, 28)
+	colWhite      = s.RGB(255, 255, 255)
+)
+
+// theme returns MyGo's theme in the design's colors: controls, focus and
+// selection follow the accent, and Palette tokens resolve to the design's.
+// Inputs: dark picks the dark appearance.
+func theme(dark bool) *ui.Theme {
+	t := ui.LightTheme()
+	pick := func(c s.Color) s.Color {
+		l, d, ok := c.Pair()
+		if !ok {
+			return c
+		}
+		if dark {
+			return d
+		}
+		return l
 	}
-	return t.Surface
+	if dark {
+		t = ui.DarkTheme()
+	}
+	t.Background = pick(colPane)
+	t.Surface = pick(colPane)
+	t.SurfaceHover = pick(colHover)
+	t.SurfacePressed = pick(colPressed)
+	t.Border = pick(s.LightDark(s.Hex("#DADEE5"), s.Hex("#3A3C44")))
+	t.BorderStrong = pick(s.LightDark(s.Hex("#C9D3E6"), s.Hex("#4A5060")))
+	t.Text = pick(colInk)
+	t.TextMuted = pick(colMuted)
+	t.Accent = pick(colAccent)
+	t.AccentHover = pick(s.LightDark(s.Hex("#1F4CC0"), s.Hex("#8DB0F8")))
+	t.AccentPressed = pick(s.LightDark(s.Hex("#1C46B0"), s.Hex("#A9C3FF")))
+	t.AccentText = pick(colOnAccent)
+	t.Danger = pick(colDanger)
+	t.Warning = pick(colWarn)
+	t.Success = pick(colGood)
+	t.Radius = radiusControl
+	t.FontSize = sizeBody
+	return t
 }
 
-// tileBackground is the face of an icon tile: a shade off what it sits on.
-func tileBackground(t *ui.Theme) ui.Color {
-	if t.Dark {
-		return ui.RGBA(255, 255, 255, 0.07)
-	}
-	return ui.RGBA(16, 24, 40, 0.05)
-}
-
-// tone is the meaning of a colored element.
+// tone is the meaning a pill, dot or callout carries.
 type tone int
 
 const (
 	toneNeutral tone = iota
+	toneAccent
 	toneGood
 	toneWarn
 	toneBad
-	toneAccent
-	// toneOnAccent is text over the accent fill of a selected row.
-	toneOnAccent
 )
 
-// toneColor maps a tone to the theme.
-func toneColor(t *ui.Theme, k tone) ui.Color {
+// toneInk is a tone's text and dot color; toneSoft its background.
+func toneInk(k tone) s.Color {
 	switch k {
-	case toneGood:
-		return t.Success
-	case toneWarn:
-		return t.Warning
-	case toneBad:
-		return t.Danger
 	case toneAccent:
-		return t.Accent
-	case toneOnAccent:
-		return t.AccentText
+		return colAccentInk
+	case toneGood:
+		return colGood
+	case toneWarn:
+		return colWarnInk
+	case toneBad:
+		return colDanger
 	}
-	return t.TextMuted
+	return colMuted
 }
 
-// card draws a titled panel around the content body builds.
-func card(c *ui.Context, title string, body func()) ui.Element {
-	t := c.Theme()
-	return ui.Column(c).FillWidth().Gap(10).AlignItems(ui.Start).Padding(cardPadding).Radius(cardRadius).
-		Background(t.Background).Border(1, t.Border).Children(func() {
-		if title != "" {
-			ui.Text(c, title).FontSize(sizeHeading).Bold()
-		}
-		body()
-	})
-}
-
-// cardHead is a card's title row with something on its right.
-func cardHead(c *ui.Context, title string, right func()) {
-	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, title).FontSize(sizeHeading).Bold().Grow(1)
-		if right != nil {
-			right()
-		}
-	})
-}
-
-// muted draws secondary text.
-func muted(c *ui.Context, s string) ui.Element {
-	return ui.Text(c, s).TextColor(c.Theme().TextMuted)
-}
-
-// small draws small secondary text.
-func small(c *ui.Context, s string) ui.Element {
-	return ui.Text(c, s).FontSize(sizeSmall).TextColor(c.Theme().TextMuted)
-}
-
-// errorText draws an error line.
-func errorText(c *ui.Context, s string) ui.Element {
-	return ui.Text(c, s).TextColor(c.Theme().Danger)
-}
-
-// dangerButton is a button in the danger color.
-func dangerButton(c *ui.Context, label string) ui.Element {
-	t := c.Theme()
-	return ui.Button(c, label).TextColor(t.Danger).Border(1, t.Danger.Alpha(0.45))
-}
-
-// pill is a small rounded label in a tone, as the design's "Ready".
-func pill(c *ui.Context, text string, k tone) {
-	col := toneColor(c.Theme(), k)
-	ui.Box(c).Padding(2, 10).Radius(999).Background(col.Alpha(0.13)).Shrink(0).Children(func() {
-		ui.Text(c, text).FontSize(sizeSmall).Bold().TextColor(col).NoWrap()
-	})
-}
-
-// dot is a filled circle.
-func dot(c *ui.Context, col ui.Color, d float32) {
-	ui.Box(c).Size(d, d).Radius(d / 2).Background(col).Shrink(0)
-}
-
-// stateText is a status dot and its label, as the tables' State column.
-func stateText(c *ui.Context, label string, k tone) {
-	col := toneColor(c.Theme(), k)
-	ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
-		dot(c, col, 8)
-		txt := ui.Text(c, label).SingleLine()
-		if k != toneNeutral {
-			txt.TextColor(col).FontWeight(600)
-		} else {
-			txt.TextColor(c.Theme().TextMuted)
-		}
-	})
-}
-
-// bar is a horizontal bar of segments (fractions of the whole) over a
-// track, as the dashboard's disk usage.
-func bar(c *ui.Context, h float32, segs ...barSeg) {
-	t := c.Theme()
-	ui.Box(c).FillWidth().Height(h).Radius(h / 2).Background(t.SurfaceHover).Clip().Draw(func(p *ui.Painter, r ui.Rect) {
-		x := r.X
-		for _, s := range segs {
-			w := float32(min(max(s.frac, 0), 1)) * r.W
-			if w <= 0 {
-				continue
-			}
-			p.Fill(ui.Rect{X: x, Y: r.Y, W: w, H: r.H}, s.col, 0)
-			x += w
-		}
-	})
-}
-
-// barSeg is one segment of a bar.
-type barSeg struct {
-	frac float64
-	col  ui.Color
-}
-
-// legend is a colored square and a label.
-func legend(c *ui.Context, col ui.Color, label string) {
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Size(10, 10).Radius(2).Background(col)
-		small(c, label)
-	})
-}
-
-// iconButton is a borderless icon button (header, sidebar), named for
-// assistive technology by its tooltip; on marks the current page.
-// Returns: whether it was clicked.
-func iconButton(c *ui.Context, key string, icon *ui.SVG, label string, on bool) bool {
-	t := c.Theme()
-	b := ui.ButtonBase(c.Key(key)).Size(paneButton, paneButton).Radius(7).Center().Shrink(0).Label(label).Tooltip(label)
-	fg := t.TextMuted
-	if on || b.Hovered() {
-		b.Background(t.SurfaceHover)
-		fg = t.Text
+func toneSoft(k tone) s.Color {
+	switch k {
+	case toneAccent:
+		return colAccentSoft
+	case toneGood:
+		return colGoodSoft
+	case toneWarn:
+		return colWarnSoft
+	case toneBad:
+		return colDangerSoft
 	}
-	b.Children(func() { ui.Icon(c, icon).Size(navIconSize, navIconSize).TextColor(fg) })
-	return b.Clicked()
+	return colTrack
 }
 
-// actionButton is a button with an icon before its label.
-// Returns: the button (Clicked, Disabled…).
-func actionButton(c *ui.Context, icon *ui.SVG, label string, primary bool) ui.Element {
-	var b ui.Element
-	if primary {
-		b = ui.PrimaryButton(c, "")
-	} else {
-		b = ui.Button(c, "")
+// toneDot is a state dot's color (stronger than toneInk for warnings).
+func toneDot(k tone) s.Color {
+	switch k {
+	case toneWarn:
+		return colWarn
+	case toneNeutral:
+		return s.LightDark(s.Hex("#9AA1AE"), s.Hex("#6B7180"))
 	}
-	b.Label(label).Children(func() {
-		ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
-			ico := ui.Icon(c, icon).Size(14, 14)
-			txt := ui.Text(c, label).NoWrap()
-			if primary {
-				ico.TextColor(c.Theme().AccentText)
-				txt.TextColor(c.Theme().AccentText).FontWeight(600)
-			}
-		})
-	})
-	return b
+	return toneInk(k)
 }
 
-// iconTile is the rounded square with an icon a row starts with.
-func iconTile(c *ui.Context, icon *ui.SVG, k tone) {
-	t := c.Theme()
-	bg, fg := tileBackground(t), t.TextMuted
-	if k != toneNeutral {
-		col := toneColor(t, k)
-		bg, fg = col.Alpha(0.13), col
+// Identity tiles: the colored squares that tell objects apart at a glance.
+type tileKind int
+
+const (
+	tileDistro tileKind = iota
+	tileUbuntu
+	tileDebian
+	tileAlpine
+	tileContainer
+	tilePurple // Compose projects and volumes
+	tileNeutral
+)
+
+// tileColors returns a tile's background and ink.
+func tileColors(k tileKind) (bg, ink s.Color) {
+	switch k {
+	case tileUbuntu:
+		return s.LightDark(s.Hex("#FCE8DE"), s.Hex("#3B2A20")), s.LightDark(s.Hex("#B43F0E"), s.Hex("#F5A27A"))
+	case tileDebian:
+		return s.LightDark(s.Hex("#F9E3E9"), s.Hex("#3A2229")), s.LightDark(s.Hex("#A3123A"), s.Hex("#F08AA5"))
+	case tileAlpine:
+		return s.LightDark(s.Hex("#DDEBF3"), s.Hex("#1E3140")), s.LightDark(s.Hex("#0D597F"), s.Hex("#8CC8EA"))
+	case tileContainer:
+		return s.LightDark(s.Hex("#E6F1EA"), s.Hex("#1F3328")), s.LightDark(s.Hex("#2F6B45"), s.Hex("#7FD3A0"))
+	case tilePurple:
+		return s.LightDark(s.Hex("#ECE8F7"), s.Hex("#2D2842")), s.LightDark(s.Hex("#5B3FA8"), s.Hex("#B9A6F2"))
+	case tileNeutral:
+		return colTrack, colMuted2
 	}
-	ui.Box(c).Size(32, 32).Shrink(0).Radius(8).Center().Background(bg).Children(func() {
-		ui.Icon(c, icon).Size(navIconSize, navIconSize).TextColor(fg)
-	})
+	return colAccentSoft, colAccentInk
 }
 
-// callout is a tinted strip with an icon, words and actions: the accent for
-// something to decide, the warning color for a problem.
-func callout(c *ui.Context, key string, k tone, icon *ui.SVG, msg string, actions func()) {
-	col := toneColor(c.Theme(), k)
-	ui.Row(c.Key(key)).FillWidth().Shrink(0).Padding(10, 12, 10, 14).Radius(10).Border(1, col.Alpha(0.5)).Background(col.Alpha(0.09)).
-		Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Icon(c, icon).Size(navIconSize, navIconSize).TextColor(col)
-		ui.Text(c, msg).Grow(1).MinWidth(0)
-		if actions != nil {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(actions)
+// distroTile picks a distribution's tile from its flavor or name.
+func distroTile(flavor, name string) tileKind {
+	for _, v := range []string{flavor, name} {
+		switch v = strings.ToLower(v); {
+		case strings.Contains(v, "ubuntu"):
+			return tileUbuntu
+		case strings.Contains(v, "debian"), strings.Contains(v, "kali"):
+			return tileDebian
+		case strings.Contains(v, "alpine"):
+			return tileAlpine
 		}
-	})
-}
-
-// emptyState is a centered icon, title and sentence where a list is empty.
-func emptyState(c *ui.Context, icon *ui.SVG, title, about string, action func()) {
-	t := c.Theme()
-	ui.Column(c).FillWidth().Padding(48, 24).Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Size(56, 56).Radius(28).Center().Background(tileBackground(t)).Children(func() {
-			ui.Icon(c, icon).Size(24, 24).TextColor(t.TextMuted)
-		})
-		ui.Text(c, title).FontSize(sizeHeading).Bold()
-		if about != "" {
-			muted(c, about).TextAlign(ui.Center).MaxWidth(440)
-		}
-		if action != nil {
-			action()
-		}
-	})
-}
-
-// actions lays buttons out in a row that wraps.
-func actions(c *ui.Context, body func()) {
-	ui.Row(c).FillWidth().Wrap().Gap(8).Children(body)
-}
-
-// kv draws a label and a value.
-func kv(c *ui.Context, k, v string) {
-	ui.Row(c.Key(k)).FillWidth().Gap(smallGap).Children(func() {
-		muted(c, k).Width(130).Shrink(0)
-		ui.Text(c, v).Grow(1).MinWidth(0).Selectable()
-	})
-}
-
-// selTone is k, or neutral on a selected table row, whose accent fill
-// carries its own text color: a colored label there would not be readable.
-func selTone(k tone, selected bool) tone {
-	if selected {
-		return toneOnAccent
 	}
-	return k
+	return tileDistro
 }
 
-// labeledSelect is a drop-down that stores one of values in *selected
-// and shows each as label(value), so a stored "daily" reads "Every day".
-func labeledSelect(c *ui.Context, key string, selected *string, values []string, label func(string) string) ui.Element {
-	t := c.Theme()
-	sel := ui.SelectBase(c.Key(key), selected)
-	b := sel.Trigger
-	face := t.Surface
-	if b.Hovered() {
-		face = t.SurfaceHover
-	}
-	b.Padding(6, 12).Radius(t.Radius).Border(1, t.Border).Background(face).MinWidth(140).Justify(ui.SpaceBetween).Gap(10).AlignItems(ui.Center)
-	b.Children(func() {
-		ui.Text(c, label(*selected)).SingleLine()
-		ui.Icon(c, iconChevronDown).Size(14, 14).TextColor(t.TextMuted)
-	})
-	sel.Popup(func(panel ui.Element) {
-		panel.Padding(4).Radius(t.Radius).Background(t.Background).Border(1, t.Border)
-		for _, v := range values {
-			item := sel.Item(v).Padding(6, 10).Radius(t.Radius)
-			switch {
-			case item.Highlighted():
-				item.Background(t.Accent).TextColor(t.AccentText)
-			case v == *selected:
-				item.Background(t.Surface)
-			}
-			item.Children(func() { ui.Text(c, label(v)).SingleLine() })
-		}
-	})
-	return b
-}
-
-// paneCorner is the radius of the pane's corners: paneRadius on macOS; on
-// Windows and Linux, which round the window less (Windows 11 at 8 pixels),
-// paneTight, so that a corner paneMargin inside the window's never bulges
-// past its curve.
-func paneCorner(goos string) float32 {
-	if goos == "darwin" {
-		return paneRadius
-	}
-	return paneTight
-}
+// Shared styles.
+var (
+	fill      = s.Of(s.Width(s.Fill))
+	grow      = s.Of(s.Grow(1), s.MinWidth(0))
+	growY     = s.Of(s.Grow(1), s.MinHeight(0))
+	row       = s.Of(s.Direction(s.Horizontal), s.Align(s.Center))
+	rowGap    = s.Of(row, s.Gap(sp2))
+	colGap    = s.Of(s.Gap(sp2))
+	oneLine   = s.Of(s.SingleLine(true))
+	textMuted = s.Of(s.TextColor(colMuted))
+	textSmall = s.Of(s.FontSize(sizeSmall), s.TextColor(colMuted))
+	textBold  = s.Of(s.FontWeight(s.Semibold))
+	mono      = s.Of(s.Font("monospace"), s.FontSize(sizeSmall))
+	eyebrow   = s.Of(s.FontSize(sizeEyebrow), s.FontWeight(s.Semibold), s.TextColor(colMuted), s.LetterSpacing(0.4))
+	pageTitle = s.Of(s.FontSize(sizeTitle), s.FontWeight(650), s.TextColor(colInk))
+	objTitle  = s.Of(s.FontSize(sizeObject), s.FontWeight(650), s.TextColor(colInk))
+	heading   = s.Of(s.FontSize(sizeHeading), s.FontWeight(s.Semibold), s.TextColor(colInk))
+	cardLook  = s.Of(s.Padding(sp4+2), s.Gap(sp3), s.Radius(radiusCard), s.Background(colPane),
+		s.BorderWidth(1), s.BorderColor(colBorder))
+	insetLook = s.Of(s.Padding(sp3), s.Gap(sp2), s.Radius(radiusCard), s.Background(colInset))
+	linkLook  = s.Of(s.FontSize(sizeSmall), s.FontWeight(s.Semibold), s.TextColor(colAccent),
+		s.Hover(s.Underline(true)), s.Cursor(s.CursorPointer))
+	hoverRow  = s.Of(s.Radius(radiusCard-2), s.Hover(s.Background(colHover)), s.Pressed(s.Background(colPressed)))
+	dangerBtn = s.Of(s.TextColor(colDanger), s.BorderColor(s.LightDark(s.Hex("#F1C4BF"), s.Hex("#5A2E2A"))),
+		s.Hover(s.Background(colDangerSoft)))
+)

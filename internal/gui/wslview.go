@@ -2,451 +2,390 @@ package gui
 
 import (
 	"context"
-	"fmt"
-	"os"
-	"path/filepath"
+	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/YuanZhe-99/WSLPilot/internal/configdoc"
-	"github.com/YuanZhe-99/WSLPilot/internal/elevate"
+	"github.com/YuanZhe-99/WSLPilot/internal/backup"
 	"github.com/YuanZhe-99/WSLPilot/internal/jobs"
-	"github.com/YuanZhe-99/WSLPilot/internal/vhdx"
 	"github.com/YuanZhe-99/WSLPilot/internal/wsl"
-	"github.com/YuanZhe-99/WSLPilot/internal/wtprofile"
 	L "github.com/YuanZhe-99/WSLPilot/locales"
 )
 
-// selectDistro selects a distribution by name in the list.
-func (a *App) selectDistro(name string) {
-	for i, d := range a.wsl.distros {
-		if d.Name == name {
-			a.wsl.sel = i
+// The master–detail looks: the list beside the detail pane.
+var (
+	masterLook = s.Of(s.Width(masterWidth), s.NoShrink(true), s.Gap(sp2), s.Height(s.Fill))
+	detailLook = s.Of(grow, s.Height(s.Fill), s.Gap(sp4), s.Padding(0, 0, sp5, 0))
+	listRow    = s.Of(row, s.Gap(sp3), s.Padding(sp2, 10), s.Radius(radiusCard), s.Width(s.Fill), s.BorderWidth(1),
+		s.BorderColor(s.Transparent), s.Hover(s.Background(colHover)))
+	listRowOn = s.Of(s.Background(colAccentTint), s.BorderColor(s.LightDark(s.Hex("#DCE5FA"), s.Hex("#33405F"))),
+		s.Hover(s.Background(colAccentTint)))
+)
+
+// selectedLook is listRowOn while on holds.
+func selectedLook(on func() bool) s.Attr {
+	return s.Dynamic(func() s.Attr {
+		if on() {
+			return listRowOn
 		}
-	}
-	a.wsl.compactOpen = false
+		return s.Of()
+	})
 }
 
-// wslView draws the WSL page: the distributions with the selected one's
-// card beside them, or a distribution's settings page.
-func (a *App) wslView(c *ui.Context) {
+// wslView is the WSL page: the distributions with the chosen one beside
+// them, or a distribution's settings page.
+func (a *App) wslView() {
 	p := &a.wsl
 	if !p.loaded && !p.loading {
 		a.loadDistros()
 	}
-	if p.settingsFor != "" {
-		a.distroSettingsPage(c)
-		return
-	}
-	sub := L.WSLSubtitle()
-	if a.report != nil && a.report.HasWSL() {
-		sub = L.WSLSubtitleVersion(a.report.WSL.WSL)
-	}
-	a.head(c, paneHead{icon: iconWSL, title: L.WSLTitle(), sub: sub, actions: func() {
-		if ui.Button(c.Key("import"), L.WSLImport()).Clicked() {
-			p.in, p.dlg = wslInput{version: "2"}, "import"
-		}
-		if ui.Button(c.Key("shutdown"), L.WSLShutdown()).Clicked() {
-			a.ask(L.WSLShutdownTitle(), L.WSLShutdownMessage(), L.WSLShutdown(), func(bool) {
-				a.startJob(L.WSLShutdown(), func(ctx context.Context, j *jobs.Job) error {
-					err := a.k.WSL.Shutdown(ctx)
-					a.k.Jobs.Audit("wsl.shutdown", "", "", err)
-					return err
-				}, a.loadDistros)
-			})
-		}
-		ui.Button(c.Key("more"), "").Label(L.More()).Children(func() { ui.Icon(c, iconSliders).Size(14, 14) }).Menu(func(m *ui.Menu) {
-			if m.Item(L.WSLSettingsAll()).Chosen() {
-				if d, ok := p.selected(); ok {
-					p.settingsFor, p.scope = d.Name, 1
-				} else {
-					p.settingsFor, p.scope = "*", 1
-				}
-			}
-			if m.Item(L.WSLUpdate()).Chosen() {
-				a.startJob(L.WSLUpdate(), func(ctx context.Context, j *jobs.Job) error { return a.k.WSL.Update(ctx, false, j) }, a.Refresh)
-			}
-			m.Separator()
-			if m.Item(L.Refresh()).Chosen() {
-				a.loadDistros()
-			}
-		})
-		if ui.PrimaryButton(c.Key("install"), L.WSLInstall()).Clicked() {
-			a.openInstall()
-		}
-	}})
-	body(c, func() {
-		if p.err != nil {
-			callout(c, "err", toneBad, iconAlert, friendlyError(p.err), nil)
-		}
-		if p.loaded && len(p.distros) == 0 {
-			emptyState(c, iconWSL, L.WSLNone(), L.WSLNoneHint(), func() {
-				if ui.PrimaryButton(c.Key("install-empty"), L.WSLInstall()).Clicked() {
-					a.openInstall()
-				}
-			})
+	ui.DynamicOn(p.settingsFor.Get, func(name string) {
+		if name != "" {
+			a.distroSettingsPage(name)
 			return
 		}
-		ui.Row(c.Key("wsl-main")).Grow(1).FillWidth().MinHeight(0).Gap(16).AlignItems(ui.Start).Children(func() {
-			ui.Column(c.Key("wsl-table")).Grow(1).MinWidth(0).FillHeight().Radius(cardRadius).Border(1, c.Theme().Border).Clip().Children(func() {
-				a.distroTable(c)
-			})
-			if d, ok := p.selected(); ok {
-				ui.Scroll(c.Key("wsl-side")).Width(detailWidth).Shrink(0).FillHeight().Children(func() { a.distroCard(c, d) })
-			}
-		})
+		a.wslList()
 	})
-	a.wslDialogs(c)
+	a.wslDialog()
 }
 
-// distroTable is the list of distributions.
-func (a *App) distroTable(c *ui.Context) {
+// wslList is the page's list and detail.
+func (a *App) wslList() {
 	p := &a.wsl
-	cols := []ui.TableColumn{{Title: L.ColName(), Width: 180}, {Title: L.ColState(), Width: 100}, {Title: L.ColVersion(), Width: 76}, {Title: L.ColDisk(), Width: 84, Align: ui.End}, {Title: L.ColLocation()}}
-	ui.Table(c, &p.list, cols, len(p.distros), func(row, col int) {
-		d := p.distros[row]
-		switch col {
-		case 0:
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, d.Name).FontWeight(600).SingleLine()
-				if d.Default {
-					pill(c, L.WSLDefault(), selTone(toneAccent, row == p.sel))
-				}
-			})
-		case 1:
-			if d.Running {
-				stateText(c, L.StateRunning(), selTone(toneGood, row == p.sel))
-			} else {
-				stateText(c, L.StateStopped(), selTone(toneNeutral, row == p.sel))
-			}
-		case 2:
-			ui.Text(c, "WSL "+itoa(d.Version))
-		case 3:
-			if d.DiskBytes > 0 {
-				ui.Text(c, jobs.FormatBytes(d.DiskBytes))
-			}
-		case 4:
-			ui.Text(c, d.BasePath).SingleLine().Tooltip(d.BasePath).TextColor(toneColor(c.Theme(), selTone(toneNeutral, row == p.sel)))
+	a.head(paneHead{title: L.WSLTitle(), sub: func() string {
+		a.rev.Get()
+		if a.report != nil && a.report.HasWSL() {
+			return L.WSLSubtitleCount(a.report.WSL.WSL, len(p.distros))
 		}
-	}).Grow(1).FillWidth()
-}
-
-// distroCard is the selected distribution's card: its actions in a grid,
-// the sparse disk, the compaction panel and Unregister.
-func (a *App) distroCard(c *ui.Context, d wsl.Distro) {
-	p := &a.wsl
-	t := c.Theme()
-	card(c, "", func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-			ui.Text(c, d.Name).FontSize(17).Bold().Grow(1).SingleLine()
-			if d.Flavor != "" {
-				small(c, d.Flavor+" "+d.OSVersion)
+		return L.WSLSubtitle()
+	}, actions: func() {
+		moreButton(func(m *ui.Menu) {
+			m.Item(L.WSLImport()).OnClick(func() { a.openWSLDialog("import", "") })
+			m.Item(L.WSLUpdate()).OnClick(func() {
+				a.startJob(L.WSLUpdate(), func(ctx context.Context, j *jobs.Job) error { return a.k.WSL.Update(ctx, false, j) }, a.Refresh)
+			})
+			m.Item(L.WSLShutdown()).OnClick(a.askShutdown)
+			m.Separator()
+			m.Item(L.Refresh()).OnClick(a.loadDistros)
+		})
+		button(iconSliders, L.WSLSettingsAll(), false, func() {
+			name := "*"
+			if p.sel.Peek() != "" {
+				name = p.sel.Peek()
+			}
+			a.distroSettings(name, 1)
+		})
+		button(iconPlus, L.WSLInstall(), true, a.openInstall)
+	}})
+	body(false, func() {
+		ui.Dynamic(func() {
+			a.rev.Get()
+			if p.err != nil {
+				callout(toneBad, iconAlert, friendlyError(p.err), nil)
 			}
 		})
-		grid := func(fn func()) { ui.Grid(c).FillWidth().Columns(2).Gap(8).Children(fn) }
-		grid(func() {
-			if ui.PrimaryButton(c.Key("open-term"), L.WSLOpenTerminal()).FillWidth().Clicked() {
-				a.openTerminal(d.Name, []string{"wsl.exe", "--distribution", d.Name, "--cd", "~"})
-			}
-			if d.Running {
-				if ui.Button(c.Key("stop"), L.Stop()).FillWidth().Clicked() {
-					a.distroJob(L.JobStop(d.Name), d.Name, "wsl.terminate", func(ctx context.Context, j *jobs.Job) error { return a.k.WSL.Terminate(ctx, d.Name) })
-				}
-			} else if ui.Button(c.Key("start"), L.Start()).FillWidth().Clicked() {
-				a.distroJob(L.JobStart(d.Name), d.Name, "", func(ctx context.Context, j *jobs.Job) error { return a.k.WSL.Start(ctx, d.Name) })
-			}
-			if ui.Button(c.Key("move"), L.WSLMove()).FillWidth().Clicked() {
-				p.in, p.dlg = wslInput{distro: d.Name}, "move"
-			}
-			if ui.Button(c.Key("export"), L.WSLExportBackup()).FillWidth().Clicked() {
-				p.in, p.dlg = wslInput{distro: d.Name, format: "tar"}, "export"
-			}
-			if ui.Button(c.Key("settings"), L.WSLSettingsBtn()).FillWidth().Clicked() {
-				p.settingsFor, p.scope = d.Name, 0
-			}
-			if ui.Button(c.Key("profile"), L.WSLTerminalProfile()).FillWidth().Clicked() {
-				a.addDistroProfile(d.Name)
-			}
-		})
-		ui.Button(c.Key("dmore"), L.WSLMoreActions()).FillWidth().Menu(func(m *ui.Menu) {
-			if !d.Default && m.Item(L.WSLSetDefault()).Chosen() {
-				a.distroJob(L.WSLSetDefault(), d.Name, "", func(ctx context.Context, j *jobs.Job) error { return a.k.WSL.SetDefault(ctx, d.Name) })
-			}
-			if m.Item(L.WSLBackupNow()).Chosen() {
-				a.backupDistroNow(d.Name)
-			}
-			if cmd := updateCommand(d.Flavor); cmd != "" && m.Item(L.WSLUpdatePackages()).Chosen() {
-				a.openTerminal(d.Name, []string{"wsl.exe", "--distribution", d.Name, "--user", "root", "--exec", "sh", "-c", cmd + "; echo; echo Done.; sleep 600"})
-			}
-			if m.Item(L.WSLDefaultUser()).Chosen() {
-				p.in, p.dlg = wslInput{distro: d.Name}, "user"
-			}
-			if d.Version == 2 && m.Item(L.WSLResize()).Chosen() {
-				p.in, p.dlg = wslInput{distro: d.Name}, "resize"
-			}
-			other := 1
-			if d.Version == 1 {
-				other = 2
-			}
-			if m.Item(L.WSLConvert(other)).Chosen() {
-				a.ask(L.WSLConvertTitle(d.Name, other), L.WSLConvertMessage(), L.WSLConvert(other), func(bool) {
-					a.distroJob(L.WSLConvert(other), d.Name, "wsl.set-version", func(ctx context.Context, j *jobs.Job) error {
-						return a.k.WSL.SetVersion(ctx, d.Name, other, j)
+		ui.Show(func() bool { a.rev.Get(); return p.loaded && len(p.distros) == 0 }, func() {
+			emptyState(iconWSL, L.WSLNone(), L.WSLNoneHint(), func() {
+				button(iconPlus, L.WSLInstall(), true, a.openInstall)
+			})
+		}, func() {
+			ui.Row().Style(fill, growY, s.Gap(sp5), s.Align(s.Stretch)).Children(func() {
+				ui.Column().Style(masterLook).Children(func() {
+					ui.TextInput(p.filter).Search().Placeholder(L.WSLFilter()).Label(L.WSLFilter()).Style(fill)
+					ui.ScrollView().Style(growY, s.Gap(2)).Children(func() {
+						ui.Dynamic(func() {
+							a.rev.Get()
+							q := strings.ToLower(strings.TrimSpace(p.filter.Get()))
+							for _, d := range p.distros {
+								if q == "" || strings.Contains(strings.ToLower(d.Name), q) {
+									a.distroRow(d)
+								}
+							}
+						})
 					})
 				})
-			}
-			if d.BasePath != "" && m.Item(L.ShowInExplorer()).Chosen() {
-				a.host.OpenPath(d.BasePath)
-			}
-		})
-		if d.Version == 2 {
-			ui.Box(c).Height(1).FillWidth().Background(t.Border)
-			ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-					ui.Text(c, L.WSLSparse())
-					small(c, L.WSLSparseHelp())
-				})
-				ui.Button(c.Key("sparse"), L.WSLSparseSet()).Menu(func(m *ui.Menu) {
-					if m.Item(L.WSLSparseOn()).Chosen() {
-						a.setSparse(d.Name, true)
-					}
-					if m.Item(L.WSLSparseOff()).Chosen() {
-						a.setSparse(d.Name, false)
-					}
-				})
-			})
-			a.compactPanel(c, d)
-		}
-		if ui.Button(c.Key("unregister"), L.WSLUnregister()).TextColor(t.Danger).Border(1, t.Danger.Alpha(0.45)).Clicked() {
-			a.askDanger(L.WSLUnregisterTitle(d.Name), L.WSLUnregisterMessage(), L.WSLUnregister(), d.Name, func(backupFirst bool) {
-				a.distroJob(L.WSLUnregister()+" "+d.Name, d.Name, "wsl.unregister", func(ctx context.Context, j *jobs.Job) error {
-					if backupFirst {
-						j.SetProgress(-1, L.JobBackingUp())
-						if _, err := a.k.Backup.BackupDistro(ctx, d.Name, a.safetyWriter(), backupOptions()); err != nil {
-							return fmt.Errorf("%s: %w", L.JobBackupFailedStop(), err)
+				ui.ScrollView().Style(detailLook).Children(func() {
+					ui.Dynamic(func() {
+						a.rev.Get()
+						if d, ok := p.find(p.sel.Get()); ok {
+							a.distroDetail(d)
+						} else if !p.loaded {
+							spinnerLine(L.Loading())
 						}
-					}
-					return a.k.WSL.Unregister(ctx, d.Name)
+					})
 				})
 			})
-		}
+		})
 	})
 }
 
-// compactPanel is "Compact disk": closed, a button with what can be
-// reclaimed; open, the steps it will take, "Export a backup first" and
-// the action, in a tinted panel as the design.
-func (a *App) compactPanel(c *ui.Context, d wsl.Distro) {
+// distroRow is a distribution in the list: its tile, name and Default,
+// and its state and size.
+func (a *App) distroRow(d wsl.Distro) {
 	p := &a.wsl
-	t := c.Theme()
-	official := p.compact != nil && *p.compact
-	u, measured := p.df[d.Name]
-	reclaim := ""
-	if measured && d.DiskBytes > u.UsedBytes {
-		reclaim = L.WSLReclaimShort(jobs.FormatBytes(d.DiskBytes - u.UsedBytes))
-	}
-	if !p.compactOpen {
-		ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				ui.Text(c, L.WSLCompact())
-				if reclaim != "" {
-					small(c, reclaim)
-				} else if d.Running && !measured {
-					small(c, L.WSLMeasuring())
+	on := func() bool { return p.sel.Get() == d.Name }
+	ui.ButtonBase().Label(d.Name).OnClick(func() { p.sel.Set(d.Name); p.tab.Set(0) }).Style(listRow, selectedLook(on)).Children(func() {
+		tile(distroTile(d.Flavor, d.Name), tileSmall+4, nil, d.Name)
+		ui.Column().Style(grow, s.Gap(2)).Children(func() {
+			ui.Row().Style(rowGap, s.Gap(6)).Children(func() {
+				ui.Text(d.Name).Style(textBold, oneLine)
+				if d.Default {
+					pill(L.WSLDefault(), toneAccent)
 				}
 			})
-			if ui.Button(c.Key("compact-open"), L.WSLCompactOpen()).Clicked() {
-				p.compactOpen, p.compactBackup = true, true
-				if d.Running && !measured {
-					a.measure(d.Name)
+			ui.Row().Style(rowGap, s.Gap(6)).Children(func() {
+				state, k := L.StateStopped(), toneNeutral
+				if d.Running {
+					state, k = L.StateRunning(), toneGood
 				}
-			}
+				dot(k)
+				line := state
+				if d.DiskBytes > 0 {
+					line += " · " + jobs.FormatBytes(d.DiskBytes)
+				}
+				ui.Text(line).Style(textSmall, oneLine)
+			})
 		})
-		return
+	})
+}
+
+// distroDetail is the chosen distribution: hero with its commands, the
+// stat strip, and the Overview and Backups tabs (Settings opens its page).
+func (a *App) distroDetail(d wsl.Distro) {
+	p := &a.wsl
+	u, measured := p.df[d.Name]
+	osLine := strings.TrimSpace(d.Flavor + " " + d.OSVersion)
+	if osLine == "" {
+		osLine = L.WSLUnknownOS()
 	}
-	warn := t.Warning
-	ui.Column(c.Key("compact")).FillWidth().Gap(8).Padding(14).Radius(10).Border(1, warn.Alpha(0.5)).Background(warn.Alpha(0.08)).Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-			ui.Text(c, L.WSLCompact()).Bold().Grow(1)
-			if reclaim != "" {
-				small(c, reclaim)
-			}
-		})
-		steps := []string{L.WSLCompactStep1(d.Name)}
-		if official {
-			steps = append(steps, L.WSLCompactStep2Official(d.Name))
-		} else {
-			others := 0
-			for _, o := range p.distros {
-				if o.Running && o.Name != d.Name {
-					others++
-				}
-			}
-			steps = append(steps, L.WSLCompactStep2Shutdown(others), L.WSLCompactStep3Admin())
-		}
-		steps = append(steps, L.WSLCompactStepCheck(d.Name))
-		for i, s := range steps {
-			ui.Text(c.Key("step-"+itoa(i)), itoa(i+1)+". "+s).FontSize(13)
-		}
-		ui.Checkbox(c.Key("compact-backup"), &p.compactBackup, L.WSLCompactBackupFirst())
-		ui.Row(c).FillWidth().Gap(8).Justify(ui.End).Children(func() {
-			if ui.Button(c.Key("compact-cancel"), L.Cancel()).Clicked() {
-				p.compactOpen = false
-			}
-			label := L.WSLCompact()
-			if !official {
-				label = L.WSLCompactShutdown()
-			}
-			if ui.PrimaryButton(c.Key("compact-go"), label).Clicked() {
-				p.compactOpen = false
-				a.runCompact(d, official, p.compactBackup)
-			}
-		})
-	})
-}
-
-// runCompact compacts a distribution's disk as a job.
-func (a *App) runCompact(d wsl.Distro, official, backupFirst bool) {
-	a.distroJob(L.WSLCompact()+" "+d.Name, d.Name, "wsl.compact", func(ctx context.Context, j *jobs.Job) error {
-		before := d.DiskBytes
-		if backupFirst {
-			j.SetProgress(-1, L.JobBackingUp())
-			if _, err := a.k.Backup.BackupDistro(ctx, d.Name, a.safetyWriter(), backupOptions()); err != nil {
-				return fmt.Errorf("%s: %w", L.JobBackupFailedStop(), err)
-			}
-		}
+	hero(func() { tile(distroTile(d.Flavor, d.Name), tileLarge, nil, d.Name) }, d.Name, func() {
 		if d.Running {
-			j.SetProgress(-1, L.JobTrim())
-			a.k.WSL.Exec(ctx, d.Name, "root", "fstrim", "-a")
-		}
-		if official {
-			j.SetProgress(-1, L.WSLCompact())
-			if err := a.k.WSL.Compact(ctx, d.Name, j); err != nil {
-				return err
-			}
+			pill(L.StateRunning(), toneGood)
 		} else {
-			j.SetProgress(-1, L.WSLShutdown())
-			if err := a.k.WSL.Shutdown(ctx); err != nil {
-				return err
-			}
-			time.Sleep(2 * time.Second)
-			j.SetProgress(-1, L.JobElevated())
-			if _, err := vhdx.Compact(ctx, elevate.Run, d.VHDPath, j.Logf); err != nil {
-				return err
-			}
+			pill(L.StateStopped(), toneNeutral)
 		}
-		if st, err := os.Stat(d.VHDPath); err == nil {
-			j.Logf(L.WSLCompacted(jobs.FormatBytes(before), jobs.FormatBytes(st.Size())))
+		if d.Default {
+			pill(L.WSLDefault(), toneAccent)
 		}
-		return nil
+	}, osLine+" · WSL "+itoa(d.Version), func() {
+		if d.Running {
+			button(iconStop, L.Stop(), false, func() {
+				a.distroJob(L.JobStop(d.Name), d.Name, "wsl.terminate", func(ctx context.Context, j *jobs.Job) error { return a.k.WSL.Terminate(ctx, d.Name) })
+			})
+		} else {
+			button(iconPlay, L.Start(), false, func() {
+				a.distroJob(L.JobStart(d.Name), d.Name, "", func(ctx context.Context, j *jobs.Job) error { return a.k.WSL.Start(ctx, d.Name) })
+			})
+		}
+		ui.Button("").Label(L.WSLBackUp()).Menu(func(m *ui.Menu) {
+			m.Item(L.WSLBackupNow()).OnClick(func() { a.backupDistroNow(d.Name) })
+			m.Item(L.WSLExportBackup()).OnClick(func() { a.openWSLDialog("export", d.Name) })
+		}).Children(func() {
+			ui.Icon(iconArchive).Style(sq(14))
+			ui.Text(L.WSLBackUp())
+			ui.Icon(iconChevronDown).Style(sq(12))
+		})
+		moreButton(func(m *ui.Menu) { a.distroMenu(m, d) })
+		button(iconTerminal, L.WSLOpenTerminal(), true, func() { a.openTerminal(d.Name, distroShell(d.Name)) })
+	})
+	used := "—"
+	if measured {
+		used = jobs.FormatBytes(u.UsedBytes)
+	} else if d.Running && p.measuring[d.Name] {
+		used = L.WSLMeasuring()
+	}
+	onDisk := "—"
+	if d.DiskBytes > 0 {
+		onDisk = jobs.FormatBytes(d.DiskBytes)
+	}
+	statStrip(
+		stat{L.ColVersion(), "WSL " + itoa(d.Version)},
+		stat{L.WSLOnDisk(), onDisk},
+		stat{L.WSLUsedInside(), used},
+		stat{L.WSLLastBackup(), a.lastBackupText(backup.SourceDistro, d.Name)},
+	)
+	ui.Tabs(p.tab, L.WSLTabOverview(), L.WSLTabBackups(), L.WSLTabSettings()).Label(d.Name).OnChange(func() {
+		if p.tab.Peek() == 2 {
+			p.tab.Set(0)
+			a.distroSettings(d.Name, 0)
+		}
+	})
+	ui.DynamicOn(p.tab.Get, func(tab int) {
+		if tab == 1 {
+			a.sourceBackups(backup.SourceDistro, d.Name, func() { a.backupDistroNow(d.Name) })
+			return
+		}
+		a.distroOverview(d)
 	})
 }
 
-// addDistroProfile adds a Windows Terminal profile for the distribution.
-func (a *App) addDistroProfile(name string) {
-	a.async(func(ctx context.Context) func() {
-		fr, err := wtprofile.Default()
-		if err == nil {
-			err = fr.Put(wtprofile.DistroShell(name, "", "~"))
-		}
-		return func() {
-			if err != nil {
-				a.notify(friendlyError(err), true)
+// distroMenu is the detail's "⋯": what is done less often.
+func (a *App) distroMenu(m *ui.Menu, d wsl.Distro) {
+	if !d.Default {
+		m.Item(L.WSLSetDefault()).OnClick(func() {
+			a.distroJob(L.WSLSetDefault(), d.Name, "", func(ctx context.Context, j *jobs.Job) error { return a.k.WSL.SetDefault(ctx, d.Name) })
+		})
+	}
+	m.Item(L.WSLDefaultUser()).OnClick(func() { a.openWSLDialog("user", d.Name) })
+	if cmd := updateCommand(d.Flavor); cmd != "" {
+		m.Item(L.WSLUpdatePackages()).OnClick(func() {
+			a.openTerminal(d.Name, []string{"wsl.exe", "--distribution", d.Name, "--user", "root", "--exec", "sh", "-c", cmd + "; echo; echo Done.; sleep 600"})
+		})
+	}
+	m.Separator()
+	if d.Version == 2 {
+		m.Item(L.WSLResize()).OnClick(func() { a.openWSLDialog("resize", d.Name) })
+	}
+	other := 1
+	if d.Version == 1 {
+		other = 2
+	}
+	m.Item(L.WSLConvert(other)).OnClick(func() { a.askConvert(d) })
+	m.Item(L.WSLMove()).OnClick(func() { a.openWSLDialog("move", d.Name) })
+	if d.BasePath != "" {
+		m.Item(L.ShowInExplorer()).OnClick(func() { a.host.OpenPath(d.BasePath) })
+	}
+}
+
+// distroOverview is the Overview tab: the disk, how the distribution meets
+// Windows, and the danger zone.
+func (a *App) distroOverview(d wsl.Distro) {
+	p := &a.wsl
+	if d.Version == 2 {
+		card(L.WSLDisk(), nil, func() {
+			u, measured := p.df[d.Name]
+			if measured && d.DiskBytes > 0 {
+				total := float64(d.DiskBytes)
+				reclaim := max(d.DiskBytes-u.UsedBytes, 0)
+				bar(barH, seg{float64(u.UsedBytes) / total, colAccent}, seg{float64(reclaim) / total, colReclaim})
+				ui.Row().Style(rowGap, s.Gap(sp4)).Children(func() {
+					legend(colAccent, L.DashUsedN(jobs.FormatBytes(u.UsedBytes)))
+					legend(colReclaim, L.DashReclaimableN(jobs.FormatBytes(reclaim)))
+				})
 			} else {
-				a.notify(L.CtrProfileAdded(), false)
+				small(L.WSLDiskUnmeasured())
 			}
-		}
+			rowGroup("", func() {
+				settingRow(iconHardDrive, L.WSLReclaimTitle(), L.WSLReclaimHelp(), nil, func() {
+					ui.Button(L.WSLCompactOpen()).OnClick(func() {
+						a.openWSLDialog("compact", d.Name)
+						if d.Running {
+							if _, ok := p.df[d.Name]; !ok {
+								a.measure(d.Name)
+							}
+						}
+					})
+				})
+				settingRow(iconLayers, L.WSLSparse(), L.WSLSparseHelp(), nil, func() {
+					ui.Button(L.WSLSparseSet()).Menu(func(m *ui.Menu) {
+						m.Item(L.WSLSparseOn()).OnClick(func() { a.setSparse(d.Name, true) })
+						m.Item(L.WSLSparseOff()).OnClick(func() { a.setSparse(d.Name, false) })
+					})
+				})
+				settingRow(iconFolder, L.WSLLocation(), d.BasePath, nil, func() {
+					ui.Button(L.WSLMove()).OnClick(func() { a.openWSLDialog("move", d.Name) })
+				})
+			})
+		})
+	}
+	card(L.WSLWithWindows(), nil, func() {
+		kv(L.WSLDefaultDistro(), func() {
+			if d.Default {
+				pill(L.WSLIsDefault(), toneAccent)
+			} else {
+				link(L.WSLSetDefault(), func() {
+					a.distroJob(L.WSLSetDefault(), d.Name, "", func(ctx context.Context, j *jobs.Job) error { return a.k.WSL.SetDefault(ctx, d.Name) })
+				})
+			}
+		})
+		kv(L.WSLTerminalProfile(), func() { link(L.WSLAddProfile(), func() { a.addDistroProfile(d.Name) }) })
+		files := `\\wsl.localhost\` + d.Name
+		kv(L.WSLFiles(), func() {
+			ui.Row().Style(rowGap).Children(func() {
+				ui.Text(files).Style(mono).Selectable()
+				link(L.Open(), func() { a.host.OpenPath(files) })
+			})
+		})
+		kv(L.WSLBackupPlan(), func() {
+			a.ensurePlans()
+			names := a.plansFor(backup.SourceDistro, d.Name)
+			if len(names) == 0 {
+				ui.Row().Style(rowGap).Children(func() {
+					small(L.WSLNoPlan())
+					link(L.BkNewPlan(), func() { a.show(PageBackups); a.bk.view.Set(1) })
+				})
+				return
+			}
+			ui.Text(strings.Join(names, ", ")).Style(s.FontSize(sizeSmall))
+		})
+	})
+	ui.Row().Style(fill, s.Gap(sp3), s.Padding(sp4), s.Radius(radiusCard), s.BorderWidth(1),
+		s.BorderColor(s.LightDark(s.Hex("#F1C4BF"), s.Hex("#5A2E2A"))), s.Align(s.Center)).Children(func() {
+		ui.Column().Style(grow, s.Gap(2)).Children(func() {
+			ui.Text(L.WSLDangerZone()).Style(textBold, s.TextColor(colDanger))
+			small(L.WSLUnregisterAbout())
+		})
+		ui.Button(L.WSLUnregisterN(d.Name)).Style(dangerBtn).OnClick(func() { a.askUnregister(d.Name) })
 	})
 }
 
 // distroSettingsPage is a distribution's settings (wsl.conf) or all of
-// WSL (.wslconfig), with the changes card beside the form.
-func (a *App) distroSettingsPage(c *ui.Context) {
+// WSL (.wslconfig), under a breadcrumb back to the list.
+func (a *App) distroSettingsPage(name string) {
 	p := &a.wsl
-	name := p.settingsFor
-	back := func() { p.settingsFor = "" }
-	title := L.WSLDistroSettingsTitle(name)
-	if name == "*" || p.scope == 1 {
-		title = L.WSLSettingsAll()
+	back := func() { p.settingsFor.Set("") }
+	crumb := L.WSLTitle()
+	if name != "*" {
+		crumb = L.WSLTitle() + " › " + name
 	}
-	a.head(c, paneHead{crumb: L.WSLTitle(), onCrumb: back, title: title, actions: func() {
+	a.head(paneHead{crumb: crumb, onCrumb: back, title: L.NavSettings(), actions: func() {
 		if name != "*" {
-			ui.Segmented(c.Key("scope"), &p.scope, L.WSLThisDistro(), L.WSLSettingsAll()).Label(L.WSLSettingsAll())
+			segChoice(p.scope, L.WSLSettingsAll(), L.WSLThisDistro(), L.WSLSettingsAll())
 		}
 	}})
-	if p.scope == 1 || name == "*" {
-		a.wslconfigForm(c)
-		return
-	}
-	f := &p.conf
-	if p.confDistro != name {
-		p.confDistro = name
-		*f = confForm{fields: configdoc.WSLConf}
-	}
-	reload := func() {
-		f.loading, f.loaded = true, false
-		a.async(func(ctx context.Context) func() {
-			text, exists, err := a.k.WSL.ReadFile(ctx, name, "/etc/wsl.conf")
-			return func() {
-				if err != nil {
-					f.err, f.loading = err, false
-					return
-				}
-				f.reset(configdoc.FromText("/etc/wsl.conf", text, exists))
-			}
-		})
-	}
-	if !f.loaded && !f.loading && f.err == nil {
-		reload()
-	}
-	save := func(ctx context.Context, text string) error {
-		cur, _, err := a.k.WSL.ReadFile(ctx, name, "/etc/wsl.conf")
-		if err != nil {
-			return err
+	ui.DynamicOn(func() int {
+		if name == "*" {
+			return 1
 		}
-		if f.snap.Changed(cur) {
-			return configdoc.ErrConflict
+		return p.scope.Get()
+	}, func(scope int) {
+		if scope == 1 {
+			a.confPage(a.wslconfigConf())
+			return
 		}
-		backup := "/etc/wsl.conf.wslpilot-" + time.Now().Format("20060102-150405")
-		return a.k.WSL.WriteFile(ctx, name, "/etc/wsl.conf", backup, []byte(text))
-	}
-	restart := func() {
-		a.distroJob(L.Restart()+" "+name, name, "", func(ctx context.Context, j *jobs.Job) error {
-			if err := a.k.WSL.Terminate(ctx, name); err != nil {
-				return err
-			}
-			return a.k.WSL.Start(ctx, name)
-		})
-	}
-	f.formSplit(c, a, `\\wsl.localhost\`+name+`\etc\wsl.conf`, L.CfgEffectDistro(name), save, reload, L.CfgSaveRestart(name), restart)
+		a.confPage(a.distroConf(name))
+	})
 }
 
-// wslconfigForm is the .wslconfig form.
-func (a *App) wslconfigForm(c *ui.Context) {
-	f := &a.wsl.wslconfig
-	if f.fields == nil {
-		f.fields = configdoc.WSLConfig
+// lastBackupText is when a source was last backed up, in words.
+func (a *App) lastBackupText(kind, name string) string {
+	a.ensureCatalog()
+	t := a.lastBackup(kind, name)
+	if t.IsZero() {
+		if !a.bk.loaded {
+			return "…"
+		}
+		return L.BkNever()
 	}
-	path := filepath.Join(os.Getenv("USERPROFILE"), ".wslconfig")
-	reload := func() {
-		f.loading, f.loaded = true, false
-		a.async(func(ctx context.Context) func() {
-			snap, err := configdoc.ReadFile(path)
-			return func() {
-				if err != nil {
-					f.err, f.loading = err, false
-					return
-				}
-				f.reset(snap)
-			}
-		})
+	return ago(t)
+}
+
+// ago says how long ago a time was: "Today 14:02", "Yesterday", "3 days
+// ago", or the date.
+func ago(t time.Time) string {
+	now := time.Now()
+	y1, m1, d1 := now.Date()
+	y2, m2, d2 := t.Local().Date()
+	days := int(time.Date(y1, m1, d1, 0, 0, 0, 0, time.Local).Sub(time.Date(y2, m2, d2, 0, 0, 0, 0, time.Local)).Hours() / 24)
+	switch {
+	case days <= 0:
+		return L.AgoToday(t.Local().Format("15:04"))
+	case days == 1:
+		return L.AgoYesterday(t.Local().Format("15:04"))
+	case days < 7:
+		return L.AgoDays(days)
 	}
-	if !f.loaded && !f.loading && f.err == nil {
-		reload()
-	}
-	f.formSplit(c, a, path, L.CfgEffectWSL(), func(ctx context.Context, text string) error {
-		_, err := f.snap.Save(text)
-		return err
-	}, reload, "", nil)
+	return t.Local().Format("2006-01-02")
 }

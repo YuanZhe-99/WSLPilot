@@ -1,13 +1,15 @@
 // Package gui is WSLPilot's native interface: a sidebar of pages and the
-// views of each. Views only read App state and call domain packages; every
-// probe or command runs on a goroutine and publishes its result through the
-// window's Update (see doc/en-us/architecture.md).
+// views of each, on MyGo's retained UI. Views run once and bind to the
+// App's signals; every probe or command runs on a goroutine and publishes
+// its result through the window's Update (see doc/en-us/architecture.md).
 package gui
 
 import (
 	"context"
 	"sync"
 	"time"
+
+	"github.com/egoist/mygo/ui"
 
 	"github.com/YuanZhe-99/WSLPilot/internal/capability"
 	"github.com/YuanZhe-99/WSLPilot/internal/core"
@@ -32,10 +34,17 @@ const probeTimeout = 30 * time.Second
 // commandTimeout bounds one short list or inspect command.
 const commandTimeout = 60 * time.Second
 
-// App is the GUI state. Its fields are read and written on the UI thread
-// only; background work hands results back through update.
+// App is the GUI state. Loaded data lives in plain fields of the page
+// structs, written on the UI thread only; rev counts their changes, and
+// the views' data regions (ui.Dynamic) follow it. What a control edits
+// lives in signals of its own, so typing never rebuilds a region.
 type App struct {
-	page string
+	// page is the page shown, also the sidebar's selection.
+	page *ui.Signal[string]
+	// rev changes whenever loaded data or a page's plain state changes
+	// (changed); jobRev whenever a job starts, progresses or ends.
+	rev    *ui.Signal[int]
+	jobRev *ui.Signal[int]
 
 	// bg counts background work started by async, so tests can wait for
 	// it before their temporary folders go away.
@@ -49,14 +58,20 @@ type App struct {
 	probe  func(context.Context) capability.Report
 	update func(func())
 
-	toasts  []toast
+	// ui is the window's context once the view ran (toasts); toasts wait
+	// in pending until then.
+	ui      *ui.Context
+	pending []toast
+
 	confirm confirmState
+	palette paletteState
 
 	// settingsOpen shows the Settings sheet at settingsAt.
-	settingsOpen bool
-	settingsAt   settingsSection
-	settingsQ    string
-	focus        settingsFocus
+	settingsOpen *ui.Signal[bool]
+	settingsAt   *ui.Signal[settingsSection]
+	settingsQ    *ui.Signal[string]
+	// rail is the sidebar folded to its icons (settings.json "sidebarRail").
+	rail *ui.Signal[bool]
 
 	upd updateState
 
@@ -72,7 +87,7 @@ type App struct {
 	settings settingsPage
 }
 
-// toast is a message queued for the next frame.
+// toast is a message waiting for the window.
 type toast struct {
 	text  string
 	error bool
@@ -84,24 +99,47 @@ type toast struct {
 // system services (file dialogs, terminals); update runs a function on
 // the UI thread (mygo.Window.Update in the app).
 func New(k *core.Core, host Host, update func(func())) *App {
-	a := &App{page: PageDashboard, k: k, host: host, update: update}
+	a := &App{
+		page:         ui.NewSignal(PageDashboard),
+		rev:          ui.NewSignal(0),
+		jobRev:       ui.NewSignal(0),
+		k:            k,
+		host:         host,
+		update:       update,
+		settingsOpen: ui.NewSignal(false),
+		settingsAt:   ui.NewSignal(setGeneral),
+		settingsQ:    ui.NewSignal(""),
+		rail:         ui.NewSignal(false),
+	}
 	a.probe = k.Prober.Probe
-	k.Jobs.OnChange = func() { a.update(func() {}) }
+	k.Jobs.OnChange = func() { a.update(a.jobsChanged) }
 	k.Jobs.OnFinish = a.jobFinished
-	// Lists start with nothing selected, whichever page loads them first.
-	a.wsl.list.Selected = &a.wsl.sel
-	a.ctr.cl.Selected, a.ctr.il.Selected, a.ctr.nl.Selected = &a.ctr.csel, &a.ctr.isel, &a.ctr.nsel
-	a.ctr.csel, a.ctr.isel, a.ctr.nsel = -1, -1, -1
-	a.cmp.pl.Selected, a.cmp.sel = &a.cmp.sel, -1
-	a.vol.ls.Selected, a.vol.sel = &a.vol.sel, -1
-	a.vol.imp = volInput{newVolume: true, driver: "guest", check: true}
-	a.bk.gl.Selected, a.bk.vl.Selected, a.bk.pl.Selected = &a.bk.gsel, &a.bk.vsel, &a.bk.psel
-	a.bk.gsel, a.bk.vsel, a.bk.psel = -1, -1, -1
+	a.confirm.init()
+	a.palette.init()
+	a.wsl.init()
+	a.ctr.init()
+	a.vol.init()
+	a.bk.init()
+	a.cmp.init()
+	a.settings.init()
+	a.upd.init()
+	a.loadPrefs()
+	a.rail.Set(a.settings.prefs.SidebarRail)
 	return a
 }
 
 // SetUpdate replaces the UI-thread hand-off, once the window exists.
 func (a *App) SetUpdate(update func(func())) { a.update = update }
+
+// changed tells the views that plain state changed.
+// Notes: call it on the UI thread, from a handler or an update.
+func (a *App) changed() { a.rev.Set(a.rev.Peek() + 1) }
+
+// jobsChanged tells the job views that a job changed.
+func (a *App) jobsChanged() { a.jobRev.Set(a.jobRev.Peek() + 1) }
+
+// show goes to a page.
+func (a *App) show(page string) { a.page.Set(page) }
 
 // Refresh starts a capability probe unless one is running.
 //
@@ -119,12 +157,13 @@ func (a *App) Refresh() {
 		a.update(func() {
 			a.report = &r
 			a.probing = false
+			a.changed()
 		})
 	}()
 }
 
 // async runs fn on a goroutine with a command timeout; the function fn
-// returns is applied on the UI thread.
+// returns is applied on the UI thread, after which the views follow.
 func (a *App) async(fn func(ctx context.Context) func()) {
 	a.bg.Add(1)
 	go func() {
@@ -132,15 +171,27 @@ func (a *App) async(fn func(ctx context.Context) func()) {
 		ctx, cancel := context.WithTimeout(context.Background(), commandTimeout)
 		defer cancel()
 		apply := fn(ctx)
-		if apply != nil {
-			a.update(apply)
-		}
+		a.update(func() {
+			if apply != nil {
+				apply()
+			}
+			a.changed()
+		})
 	}()
 }
 
-// notify queues a toast for the next frame.
+// notify shows a toast (an error stays until dismissed).
+// Notes: call it on the UI thread.
 func (a *App) notify(text string, isError bool) {
-	a.toasts = append(a.toasts, toast{text, isError})
+	if a.ui == nil {
+		a.pending = append(a.pending, toast{text, isError})
+		return
+	}
+	if isError {
+		a.ui.AddToast(ui.Toast{Title: text, Type: "error"})
+		return
+	}
+	a.ui.Toast(text)
 }
 
 // SetHidden records whether the window is closed into the tray.
@@ -186,6 +237,7 @@ func (a *App) CloseHint() bool {
 
 // OpenUpdates opens Settings at About & updates and checks now (the tray's
 // "Check for updates").
+// Notes: call it on the UI thread.
 func (a *App) OpenUpdates() {
 	a.openSettings(setAbout)
 	if a.host != nil && a.host.UpdatesEnabled() {

@@ -1661,5 +1661,518 @@
   "CtrCleanupVolumesHelp": "Their data is deleted. Volumes of Compose projects you added are kept, even with the project down.",
   "CtrCleanupVolumesOther": "Volumes are cleaned up only in the default session.",
   "BkKindFull": "Full",
-  "BkKindFullHelp": "Full: this version builds on no earlier version. Deleting an older version moves the data it shares into the next one."
+  "BkKindFullHelp": "Full: this version builds on no earlier version. Deleting an older version moves the data it shares into the next one.",
+  "AgoDays": "{days, plural, one {# day ago} other {# days ago}}",
+  "@AgoDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "AgoToday": "Today {time}",
+  "@AgoToday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "AgoYesterday": "Yesterday {time}",
+  "@AgoYesterday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "TomorrowAt": "Tomorrow {time}",
+  "@TomorrowAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "InMinutes": "{n, plural, one {in # min} other {in # min}}",
+  "@InMinutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "InHours": "{n, plural, one {in # h} other {in # h}}",
+  "@InHours": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "InDays": "{n, plural, one {in # day} other {in # days}}",
+  "@InDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "Seconds": "{n} s",
+  "@Seconds": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "Minutes": "{n} min",
+  "@Minutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "Loading": "Loading…",
+  "Open": "Open",
+  "FilterAll": "All",
+  "FilterRunning": "Running",
+  "FilterStopped": "Stopped",
+  "JobStateRunning": "Running",
+  "NavWorkloads": "Workloads",
+  "NavData": "Data",
+  "NavTools": "Tools",
+  "PaletteOpen": "Search or run",
+  "PaletteGoTo": "Go to a page, a distribution or a command",
+  "SideReady": "WSL {version} · ready",
+  "@SideReady": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "CfgSections": "Sections",
+  "CfgFileNote": "Edits change only the lines you touch; the file is checked for outside changes and backed up before saving.",
+  "CfgEditingRaw": "Editing the file as text",
+  "CfgUnsaved": "{n, plural, one {# unsaved change} other {# unsaved changes}}",
+  "@CfgUnsaved": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "CfgDiscard": "Discard",
+  "WSLSubtitleCount": "WSL {version} · {count, plural, one {# distribution} other {# distributions}}",
+  "@WSLSubtitleCount": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "WSLFilter": "Filter distributions",
+  "WSLUnknownOS": "Linux",
+  "WSLBackUp": "Back up",
+  "WSLOnDisk": "On disk",
+  "WSLLastBackup": "Last backup",
+  "WSLTabOverview": "Overview",
+  "WSLTabBackups": "Backups",
+  "WSLTabSettings": "Settings",
+  "DashUsedN": "{size} used",
+  "@DashUsedN": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "DashReclaimableN": "{size} reclaimable",
+  "@DashReclaimableN": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "WSLDiskUnmeasured": "Start the distribution to measure what is used inside.",
+  "WSLReclaimTitle": "Reclaim free space",
+  "WSLReclaimHelp": "The disk file does not shrink by itself when files are deleted inside. Compacting gives the space back to Windows.",
+  "WSLWithWindows": "With Windows",
+  "WSLDefaultDistro": "Default distribution",
+  "WSLIsDefault": "This is the default",
+  "WSLAddProfile": "Add a Windows Terminal profile",
+  "WSLFiles": "Files",
+  "WSLBackupPlan": "Backup plan",
+  "WSLNoPlan": "Not in a plan",
+  "WSLDangerZone": "Danger zone",
+  "WSLUnregisterAbout": "Unregistering deletes the distribution and everything inside it. A backup is offered first.",
+  "WSLUnregisterN": "Unregister {name}…",
+  "@WSLUnregisterN": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "BkNever": "Never",
+  "BkBackUpNow": "Back up now",
+  "BkSubtitle": "Everything restorable, from every location",
+  "BkPlansN": "{count, plural, one {# plan} other {# plans}}",
+  "@BkPlansN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "BkPlansNext": "{count, plural, one {# plan} other {# plans}} · next run {when}",
+  "@BkPlansNext": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "BkNewPlanDots": "New plan…",
+  "BkSecProjects": "Compose projects",
+  "BkSecDistros": "Distributions",
+  "BkSecVolumes": "Volumes",
+  "BkSecOtherPC": "From another computer",
+  "BkSecOutside": "Other backups",
+  "BkVersionsN": "{count, plural, =0 {No versions} one {# version} other {# versions}}",
+  "@BkVersionsN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "BkStored": "{size} stored",
+  "@BkStored": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "BkToday": "Today",
+  "BkThisWeek": "This week",
+  "BkEarlier": "Earlier",
+  "BkTimelineHint": "Right-click a version to check or delete it. Deleting an incremental version merges it into the next one.",
+  "BkIncremental": "Incremental",
+  "BkRestoreAt": "Restore {when}",
+  "@BkRestoreAt": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "BkRestoreDots": "Restore…",
+  "BkWayProject": "The whole project",
+  "BkWayProjectAbout": "{name} stops, is backed up, then replaced",
+  "@BkWayProjectAbout": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "BkWayOneVolume": "One volume",
+  "BkWayOneVolumeAbout": "Into a new volume, nothing replaced",
+  "BkWayNewVolume": "Into a new volume",
+  "BkWayNewVolumeAbout": "Nothing is replaced",
+  "BkWayNewDistroAbout": "Next to the ones you have, under a new name",
+  "BkWayOverAbout": "Backed up first, then replaced",
+  "BkTypeVolume": "Type the volume's name to replace it",
+  "BkSeeAll": "See all {count} versions",
+  "@BkSeeAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "BkOn": "On",
+  "BkLastRuns": "last {count} runs",
+  "@BkLastRuns": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "BkNotScheduled": "Not scheduled",
+  "BkNextRun": "Next run {when}, {until}",
+  "@BkNextRun": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "until": {
+        "type": "String"
+      }
+    }
+  },
+  "BkPause": "Pause",
+  "BkResume": "Resume",
+  "BkHow": "How",
+  "BkKeep": "Keep",
+  "BkRecentRuns": "Recent runs",
+  "CmpBackUpDots": "Back up…",
+  "CmpBackUpProjectDots": "Back up project…",
+  "CmpBackendAbout": "Chosen when the project was added. It changes only if you migrate it.",
+  "CmpBackendName": "{backend}",
+  "@CmpBackendName": {
+    "placeholders": {
+      "backend": {
+        "type": "String"
+      }
+    }
+  },
+  "CmpCrumb": "Compose · {count, plural, one {# project} other {# projects}}",
+  "@CmpCrumb": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "CmpFileTab": "compose.yaml",
+  "CmpFoldersN": "{count, plural, one {# folder} other {# folders}}",
+  "@CmpFoldersN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "CmpVolumesN": "{count, plural, one {# volume} other {# volumes}}",
+  "@CmpVolumesN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "CmpNoPorts": "No published ports",
+  "CmpNotApplied": "Not applied: {issue}. WSLPilot never drops a key.",
+  "@CmpNotApplied": {
+    "placeholders": {
+      "issue": {
+        "type": "String"
+      }
+    }
+  },
+  "CmpNotUpShort": "Not up",
+  "CmpSeeBackups": "See backups of {name}",
+  "@CmpSeeBackups": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "CmpShowInEditor": "Show in editor",
+  "CmpUpOf": "Up · {running} of {all} services",
+  "@CmpUpOf": {
+    "placeholders": {
+      "running": {
+        "type": "int"
+      },
+      "all": {
+        "type": "int"
+      }
+    }
+  },
+  "CtrContainersN": "Containers {count}",
+  "@CtrContainersN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "CtrImagesN": "Images {count}",
+  "@CtrImagesN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "CtrNetworksN": "Networks {count}",
+  "@CtrNetworksN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "CtrSubtitleSession": "wslc {version} · session {session}",
+  "@CtrSubtitleSession": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "session": {
+        "type": "String"
+      }
+    }
+  },
+  "CtrSearch": "Search name or image",
+  "CtrNoMatch": "No container matches.",
+  "CtrOther": "Other containers",
+  "CtrInProject": "{count, plural, one {# container} other {# containers}}",
+  "@CtrInProject": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "CtrOpenProject": "Open project",
+  "CtrDetails": "Details",
+  "CtrMounts": "Mounts",
+  "CtrEnvironment": "Environment",
+  "CtrCreated": "Created",
+  "CtrNoMounts": "Nothing mounted.",
+  "CtrNoEnv": "No environment variables.",
+  "CtrReadOnly": "read-only",
+  "CtrFollowing": "Following",
+  "CtrTimestamps": "Timestamps",
+  "CtrWrap": "Wrap",
+  "DashKernel": "kernel {version}",
+  "@DashKernel": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "DashNew": "New",
+  "DashKpiDistros": "Distributions",
+  "DashKpiProjects": "Compose projects",
+  "DashRunningN": "{n} running",
+  "@DashRunningN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "DashDefaultIs": "default {name}",
+  "@DashDefaultIs": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "DashProjectsUp": "{up} of {all} up",
+  "@DashProjectsUp": {
+    "placeholders": {
+      "up": {
+        "type": "int"
+      },
+      "all": {
+        "type": "int"
+      }
+    }
+  },
+  "DashLastRunOK": "Last run fine",
+  "DashLastRunFailed": "Last run failed",
+  "DashNext": "next {when}",
+  "@DashNext": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "DashNoWSL": "WSL was not found. Install it with wsl --install, then check again.",
+  "DashDiskTotal": "{size} in all · one scale",
+  "@DashDiskTotal": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "DashReclaim": "Reclaim {size}…",
+  "@DashReclaim": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "DashAllTasks": "All tasks",
+  "DashRunningNow": "Running now",
+  "DashUsageAsOf": "CPU and memory as of {time}",
+  "@DashUsageAsOf": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "DashDistribution": "distribution",
+  "DashInProject": "in {name}",
+  "@DashInProject": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "DashNothingRunning": "Nothing is running.",
+  "DashStart": "Start something",
+  "VolSubtitleN": "{count, plural, one {# volume} other {# volumes}}, {size} · Linux owners and permissions stay intact",
+  "@VolSubtitleN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "VolRemoveUnusedDots": "Remove unused…",
+  "VolImportDots": "Import TAR…",
+  "VolExportDots": "Export TAR…",
+  "VolReplaceDots": "Replace contents from TAR…",
+  "VolGuest": "Guest volume",
+  "VolVHD": "VHD volume",
+  "VolKeptBy": "kept by the {name} project",
+  "@VolKeptBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "VolNoUsers": "No container uses it.",
+  "VolDisk": "Disk file",
+  "VolFolder": "Folder",
+  "VolPickArchive": "Choose a .tar, .tar.gz or .tar.zst archive",
+  "PalettePage": "Page",
+  "ErrNoMessage": "{name} failed without saying why; Tasks has the details",
+  "@ErrNoMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

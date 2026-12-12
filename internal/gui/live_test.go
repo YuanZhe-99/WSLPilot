@@ -23,7 +23,9 @@ func TestLiveRecreate(t *testing.T) {
 	}
 	k.WireCompose(false)
 	a := New(k, &fakeHost{}, func(fn func()) { fn() })
-	a.settings.backupDir = t.TempDir()
+	backups := t.TempDir()
+	a.settings.prefs.BackupDir = backups
+	a.settings.dir.Store(backups)
 	ctx := context.Background()
 	const name = "wslpilot-test-edit"
 	defer k.WSLc.Remove(context.Background(), true, false, name)
@@ -33,8 +35,9 @@ func TestLiveRecreate(t *testing.T) {
 	}
 	k.WSLc.Start(ctx, id)
 	ds, _ := k.WSLc.InspectContainers(ctx, id)
-	in := editInput(ds[0])
-	in.env += "\nB=2"
+	in := &a.ctr.in
+	editInput(in, ds[0])
+	in.env.Set(in.env.Peek() + "\nB=2")
 	a.recreate(ds[0].ID, runSpec(in))
 	for _, j := range k.Jobs.List() {
 		if s := k.Jobs.Get(j.ID).Wait(); s.Err != nil {
@@ -52,7 +55,7 @@ func TestLiveRecreate(t *testing.T) {
 	if !found || nd[0].ID == ds[0].ID || !nd[0].State.Running {
 		t.Errorf("new container %+v", nd[0].Config.Env)
 	}
-	safety, _ := filepath.Glob(filepath.Join(a.settings.backupDir, "Safety", "container-"+name+"-*.tar"))
+	safety, _ := filepath.Glob(filepath.Join(backups, "Safety", "container-"+name+"-*.tar"))
 	if len(safety) != 1 {
 		t.Errorf("safety export %v", safety)
 	}

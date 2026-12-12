@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dashboard, dark appearance</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#7AA2F7}a:hover{color:#A9C3FF}
+.nv{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 10px;border-radius:6px;text-decoration:none;color:#EDEEF1;font-size:14px}
+.nv:hover{background:#2A2C32;color:#EDEEF1}
+.nv.on{background:#24252A;font-weight:600;box-shadow:inset 3px 0 0 #7AA2F7,0 1px 2px rgba(0,0,0,.35)}
+.ct{margin-left:auto;font-size:12px;color:#A6ACB8;font-weight:400}
+.sec{font-size:12px;font-weight:600;color:#A6ACB8;padding:14px 10px 4px}
+.wb{width:44px;height:36px;display:inline-flex;align-items:center;justify-content:center;color:#B9BEC8;border:0;background:transparent}
+.btn{min-height:32px;padding:0 14px;border-radius:6px;border:1px solid #3A3C44;background:#24252A;color:#EDEEF1;font:inherit;font-size:14px;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.btn.pri{background:#7AA2F7;border-color:#7AA2F7;color:#0E1A33;font-weight:600}
+.tile{display:flex;flex-direction:column;gap:6px;padding:16px;border:1px solid #34363D;border-radius:8px;background:#24252A;text-decoration:none;color:#EDEEF1}
+.tile:hover{border-color:#4A5060;color:#EDEEF1}
+</style>
+</head>
+<body>
+<div style="font-family: 'Segoe UI Variable Text', 'Segoe UI', Inter, system-ui, sans-serif; color: #EDEEF1; background: #1A1B1F; min-height: 820px; display: flex; flex-wrap: wrap; padding: 0 8px 8px 0; box-sizing: border-box">
+
+<nav aria-label="Main" style="flex: 1 1 232px; max-width: 232px; padding: 14px 10px 10px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 2px 8px 12px"><img src="/_blob/5f9e6ebf7d1946ef22ac364ae2efc5a3" alt="" style="width: 26px; height: 26px"><span style="font-size: 15px; font-weight: 650">WSLPilot</span></div>
+<a href="#" style="display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 10px; margin-bottom: 8px; border-radius: 6px; background: #24252A; border: 1px solid #3A3C44; color: #A6ACB8; font-size: 13px; text-decoration: none"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Search or run<span style="margin-left: auto; font-size: 11px; border: 1px solid #3A3C44; border-radius: 4px; padding: 0 5px">Ctrl K</span></a>
+<a class="nv on" href="index.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Dashboard</a>
+<div class="sec">Workloads</div>
+<a class="nv" href="WSL.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg>WSL<span class="ct">3</span></a>
+<a class="nv" href="Containers.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Containers<span class="ct">3 / 5</span></a>
+<a class="nv" href="Compose.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Compose<span class="ct">2</span></a>
+<div class="sec">Data</div>
+<a class="nv" href="Volumes.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Volumes<span class="ct">4</span></a>
+<a class="nv" href="Backups.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>Backups</a>
+<div class="sec">Tools</div>
+<a class="nv" href="#"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7l5 5-5 5M12 17h7"/></svg>Terminal</a>
+<a class="nv" href="#"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Tasks<span style="margin-left: auto; font-size: 11px; font-weight: 600; color:#0E1A33; background: #7AA2F7; border-radius: 99px; padding: 1px 7px">1</span></a>
+<div style="flex-grow: 1; min-height: 16px"></div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px; font-size: 12px; color: #B9BEC8"><span style="width: 8px; height: 8px; border-radius: 50%; background: #4CC37A"></span>WSL 3.0.3 · ready</div>
+<div style="display: flex; align-items: center; gap: 2px; padding: 0 2px">
+<a class="nv" href="Settings.html" style="flex: 1"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Settings</a>
+<a class="nv" href="index.html" aria-label="Switch to light appearance"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg></a>
+</div>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; margin-top: 8px; background: #24252A; border: 1px solid #34363D; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.35); display: flex; flex-direction: column">
+<header style="display: flex; align-items: center; gap: 10px; padding: 0 0 0 28px; min-height: 64px; flex-wrap: wrap">
+<div style="flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; padding: 10px 0">
+<h1 style="margin: 0; font-size: 22px; font-weight: 650">Dashboard</h1>
+<p style="margin: 0; font-size: 13px; color: #A6ACB8">Checked at 14:32 · WSL 3.0.3 · kernel 6.18.54</p>
+</div>
+<button type="button" class="btn" aria-label="Check again"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>Check again</button>
+<button type="button" class="btn pri">New<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
+<div style="display: flex; align-self: flex-start; margin-left: 8px; border-left: 1px solid #303238"><button type="button" class="wb" aria-label="Minimize">—</button><button type="button" class="wb" aria-label="Maximize">▢</button><button type="button" class="wb" aria-label="Close">✕</button></div>
+</header>
+
+<div style="padding: 6px 28px 28px; display: flex; flex-direction: column; gap: 20px">
+
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px">
+<a class="tile" href="WSL.html">
+<div style="display: flex; align-items: center; justify-content: space-between"><span style="font-size: 13px; color: #A6ACB8; font-weight: 600">Distributions</span><span style="width: 30px; height: 30px; border-radius: 7px; background: #263252; color: #7AA2F7; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg></span></div>
+<span style="font-size: 28px; font-weight: 650; line-height: 1.1">3</span>
+<span style="font-size: 13px; color: #B9BEC8; display: flex; align-items: center; gap: 6px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #4CC37A"></span>1 running · default Debian</span>
+</a>
+<a class="tile" href="Containers.html">
+<div style="display: flex; align-items: center; justify-content: space-between"><span style="font-size: 13px; color: #A6ACB8; font-weight: 600">Containers</span><span style="width: 30px; height: 30px; border-radius: 7px; background: #1F3328; color: #7FD3A0; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></span></div>
+<span style="font-size: 28px; font-weight: 650; line-height: 1.1">5</span>
+<span style="font-size: 13px; color: #B9BEC8; display: flex; align-items: center; gap: 6px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #4CC37A"></span>3 running · 7 images</span>
+</a>
+<a class="tile" href="Compose.html">
+<div style="display: flex; align-items: center; justify-content: space-between"><span style="font-size: 13px; color: #A6ACB8; font-weight: 600">Compose projects</span><span style="width: 30px; height: 30px; border-radius: 7px; background: #2D2842; color: #B9A6F2; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span></div>
+<span style="font-size: 28px; font-weight: 650; line-height: 1.1">2</span>
+<span style="font-size: 13px; color: #B9BEC8; display: flex; align-items: center; gap: 6px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #4CC37A"></span>Both up · built-in backend</span>
+</a>
+<a class="tile" href="Plans.html">
+<div style="display: flex; align-items: center; justify-content: space-between"><span style="font-size: 13px; color: #A6ACB8; font-weight: 600">Backups</span><span style="width: 30px; height: 30px; border-radius: 7px; background: #3A2F1B; color: #F2C46B; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></span></div>
+<span style="font-size: 28px; font-weight: 650; line-height: 1.1">02:00</span>
+<span style="font-size: 13px; color: #B9BEC8; display: flex; align-items: center; gap: 6px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #4CC37A"></span>Last run fine · next tonight</span>
+</a>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<section style="flex: 2 1 460px; border: 1px solid #34363D; border-radius: 8px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: baseline; gap: 10px"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Disk usage</h2><span style="font-size: 13px; color: #A6ACB8">60.2 GB on C: · one scale</span><a href="WSL.html" style="margin-left: auto; font-size: 13px; font-weight: 600; text-decoration: none">Reclaim 6.2 GB…</a></div>
+<div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) 72px; gap: 12px 14px; align-items: center; font-size: 13px">
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 20px; height: 20px; border-radius: 5px; background: #3B2A20; color: #F5A27A; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 11px">U</span>Ubuntu-24.04</span>
+<span style="display: flex; height: 10px; border-radius: 99px; background: #2E3036; overflow: hidden"><span style="width: 100%; background: #7AA2F7"></span></span><span style="text-align: right; font-weight: 600">31.2 GB</span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 20px; height: 20px; border-radius: 5px; background: #3A2229; color: #F08AA5; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 11px">D</span>Debian</span>
+<span style="display: flex; height: 10px; border-radius: 99px; background: #2E3036; overflow: hidden"><span style="width: 40%; background: #7AA2F7"></span><span style="width: 20%; background: #D9A441"></span></span><span style="text-align: right; font-weight: 600">18.6 GB</span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 20px; height: 20px; border-radius: 5px; background: #1F3328; color: #7FD3A0; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/></svg></span>WSL Containers</span>
+<span style="display: flex; height: 10px; border-radius: 99px; background: #2E3036; overflow: hidden"><span style="width: 31%; background: #7AA2F7"></span></span><span style="text-align: right; font-weight: 600">9.8 GB</span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 20px; height: 20px; border-radius: 5px; background: #1E3140; color: #8CC8EA; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 11px">A</span>Alpine</span>
+<span style="display: flex; height: 10px; border-radius: 99px; background: #2E3036; overflow: hidden"><span style="width: 2%; background: #7AA2F7"></span></span><span style="text-align: right; font-weight: 600">0.6 GB</span>
+</div>
+<div style="display: flex; gap: 16px; font-size: 12px; color: #B9BEC8"><span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #7AA2F7"></span>Used inside</span><span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #D9A441"></span>Reclaimable by compacting</span></div>
+</section>
+
+<section style="flex: 1 1 300px; border: 1px solid #34363D; border-radius: 8px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Activity</h2><a href="#" style="margin-left: auto; font-size: 13px; font-weight: 600; text-decoration: none">All tasks</a></div>
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: #222B40; border-radius: 6px">
+<div style="display: flex; font-size: 13px; font-weight: 600">Backing up gitea<span style="margin-left: auto; font-weight: 400; color: #B9BEC8">64%</span></div>
+<span style="display: flex; height: 6px; border-radius: 99px; background: #33405F; overflow: hidden"><span style="width: 64%; background: #7AA2F7"></span></span>
+<span style="font-size: 12px; color: #B9BEC8">Volume gitea-data · about 1 min left</span>
+</div>
+<div style="display: flex; gap: 10px; font-size: 13px"><span style="margin-top: 5px; width: 8px; height: 8px; border-radius: 50%; background: #4CC37A; flex: none"></span><div style="display: flex; flex-direction: column; gap: 1px"><span>Nightly projects finished</span><span style="font-size: 12px; color: #A6ACB8">Today 02:00 · 1.2 GB in 48 s</span></div></div>
+<div style="display: flex; gap: 10px; font-size: 13px"><span style="margin-top: 5px; width: 8px; height: 8px; border-radius: 50%; background: #4CC37A; flex: none"></span><div style="display: flex; flex-direction: column; gap: 1px"><span>Debian compacted, 4.1 GB freed</span><span style="font-size: 12px; color: #A6ACB8">Yesterday 18:10</span></div></div>
+<div style="display: flex; gap: 10px; font-size: 13px"><span style="margin-top: 5px; width: 8px; height: 8px; border-radius: 50%; background: #E8A33A; flex: none"></span><div style="display: flex; flex-direction: column; gap: 1px"><span>alpine-scratch exited with an error</span><span style="font-size: 12px; color: #A6ACB8">Yesterday 11:42 · <a href="Containers.html" style="text-decoration: none">See logs</a></span></div></div>
+</section>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<section style="flex: 2 1 460px; border: 1px solid #34363D; border-radius: 8px; padding: 18px 20px 10px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: baseline; padding-bottom: 6px"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Running now</h2><span style="margin-left: 10px; font-size: 13px; color: #A6ACB8">CPU and memory as of 14:32</span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 90px 80px 90px; gap: 0 12px; align-items: center; font-size: 13px">
+<span style="display: flex; align-items: center; gap: 10px; min-height: 36px"><span style="width: 24px; height: 24px; border-radius: 6px; background: #3A2229; color: #F08AA5; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px">D</span><span style="font-weight: 600">Debian</span><span style="color: #A6ACB8">distribution</span></span><span style="color: #B9BEC8">—</span><span style="color: #B9BEC8">1.4 GB</span><a href="#" style="text-align: right; font-weight: 600; text-decoration: none">Terminal</a>
+<span style="display: flex; align-items: center; gap: 10px; min-height: 36px; border-top: 1px solid #2E3036"><span style="width: 24px; height: 24px; border-radius: 6px; background: #1F3328; color: #7FD3A0; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/></svg></span><span style="font-weight: 600">gitea</span><span style="color: #A6ACB8">in gitea</span></span><span style="color: #B9BEC8; border-top: 1px solid #2E3036; min-height: 36px; display: flex; align-items: center">0.8%</span><span style="color: #B9BEC8; border-top: 1px solid #2E3036; min-height: 36px; display: flex; align-items: center">212 MB</span><a href="#" style="text-align: right; font-weight: 600; text-decoration: none; border-top: 1px solid #2E3036; min-height: 36px; display: flex; align-items: center; justify-content: flex-end">:3000</a>
+<span style="display: flex; align-items: center; gap: 10px; min-height: 36px; border-top: 1px solid #2E3036"><span style="width: 24px; height: 24px; border-radius: 6px; background: #1F3328; color: #7FD3A0; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/></svg></span><span style="font-weight: 600">gitea-db</span><span style="color: #A6ACB8">in gitea</span></span><span style="color: #B9BEC8; border-top: 1px solid #2E3036; min-height: 36px; display: flex; align-items: center">0.3%</span><span style="color: #B9BEC8; border-top: 1px solid #2E3036; min-height: 36px; display: flex; align-items: center">96 MB</span><span style="border-top: 1px solid #2E3036; min-height: 36px"></span>
+<span style="display: flex; align-items: center; gap: 10px; min-height: 36px; border-top: 1px solid #2E3036"><span style="width: 24px; height: 24px; border-radius: 6px; background: #1F3328; color: #7FD3A0; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/></svg></span><span style="font-weight: 600">vocechat-server</span><span style="color: #A6ACB8">in vocechat</span></span><span style="color: #B9BEC8; border-top: 1px solid #2E3036; min-height: 36px; display: flex; align-items: center">0.4%</span><span style="color: #B9BEC8; border-top: 1px solid #2E3036; min-height: 36px; display: flex; align-items: center">182 MB</span><a href="#" style="text-align: right; font-weight: 600; text-decoration: none; border-top: 1px solid #2E3036; min-height: 36px; display: flex; align-items: center; justify-content: flex-end">:3009</a>
+</div>
+</section>
+<section style="flex: 1 1 300px; border: 1px solid #34363D; border-radius: 8px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0 0 4px; font-size: 15px; font-weight: 600">Start something</h2>
+<a href="#" class="btn" style="justify-content: flex-start; min-height: 38px"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7l5 5-5 5M12 17h7"/></svg>Open a Debian terminal</a>
+<a href="#" class="btn" style="justify-content: flex-start; min-height: 38px"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Install a distribution</a>
+<a href="#" class="btn" style="justify-content: flex-start; min-height: 38px"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 5l12 7-12 7z"/></svg>Run a container</a>
+<a href="Volumes.html" class="btn" style="justify-content: flex-start; min-height: 38px"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg>Import a TAR into a volume</a>
+</section>
+</div>
+</div>
+</main>
+</div>
+</body>
+</html>

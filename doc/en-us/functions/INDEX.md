@@ -19,7 +19,7 @@
 | `internal/elevate` | One elevated child process through the UAC prompt | `Run`, `ErrDeclined` |
 | `internal/secret` | DPAPI protection of stored secrets (repository passwords) | `Protect`, `Unprotect` |
 | `internal/backup/wpbk` | Incremental backup repository (see `backup-format.md`) | `Init`, `Open`, `Repo.Backup`, `Restore`, `Entries`, `Delta`, `Check`, `Forget`, `ApplyPolicy`, `Prune`, `RebuildIndex`, `ChangePassword`, `ReadConfig` |
-| `internal/gui` | Native UI (`gui.md`): window shell and sidebar, Dashboard, WSL, Containers, Compose, Volumes, Backups, Terminal, Tasks; the Settings sheet with search; in-app updates; confirmation dialog, config forms, style tokens and icons | `App`, `New`, `Host`, `Term`, `TitleBarOptions`, `UpdateLoop`, `confForm` |
+| `internal/gui` | Native UI on MyGo 1.0 (`gui.md`): window shell, folding sidebar and command palette, Dashboard, WSL, Containers, Compose, Volumes, Backups, Terminal, Tasks; the Settings sheet with search; in-app updates; confirmation dialog, config forms, shared parts (`parts.go`), style tokens and icons | `App`, `New`, `Host`, `Term`, `TitleBarOptions`, `UpdateLoop`, `confForm` |
 | `locales` | Generated message accessors from `locales/*.json` | `catalog_gen.go` |
 | `tools/checkdocs` | Verifies the `doc/` language mirror | `main` |
 | `tools/icon` | Renders the app icon SVG to PNG with MyGo's renderer | `render`, `matte` |

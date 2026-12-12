@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Backup plans</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2457D6}a:hover{color:#1C46B0}
+.nv{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 10px;border-radius:6px;text-decoration:none;color:#17181C;font-size:14px}
+.nv:hover{background:#E3E7EE;color:#17181C}
+.nv.on{background:#FFFFFF;font-weight:600;box-shadow:inset 3px 0 0 #2457D6,0 1px 2px rgba(16,24,40,.08)}
+.ct{margin-left:auto;font-size:12px;color:#5B6170;font-weight:400}
+.sec{font-size:12px;font-weight:600;color:#5B6170;padding:14px 10px 4px}
+.wb{width:44px;height:36px;display:inline-flex;align-items:center;justify-content:center;color:#4A505E;border:0;background:transparent}
+.btn{min-height:32px;padding:0 14px;border-radius:6px;border:1px solid #DADEE5;background:#FFFFFF;color:#17181C;font:inherit;font-size:14px;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.btn.pri{background:#2457D6;border-color:#2457D6;color:#FFFFFF;font-weight:600}
+.tile{display:flex;flex-direction:column;gap:6px;padding:16px;border:1px solid #E3E6EB;border-radius:8px;background:#FFFFFF;text-decoration:none;color:#17181C}
+.tile:hover{border-color:#C9D3E6;color:#17181C}
+.seg{min-height:28px;padding:0 12px;border:0;border-radius:4px;background:transparent;font:inherit;font-size:13px;display:inline-flex;align-items:center;gap:6px;color:#17181C;text-decoration:none}
+.seg.on{background:#FFFFFF;box-shadow:0 1px 2px rgba(16,24,40,.12);font-weight:600}
+.pc{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border:1px solid #E3E6EB;border-radius:8px;text-decoration:none;color:#17181C}
+.pc:hover{border-color:#C9D3E6;color:#17181C}
+.kv{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;font-size:13px;padding:10px 0;border-top:1px solid #F0F2F5}
+.kv>span:first-child{color:#5B6170}
+.d{width:10px;height:22px;border-radius:3px;background:#1E7B3E}
+</style>
+</head>
+<body>
+<div style="font-family: 'Segoe UI Variable Text', 'Segoe UI', Inter, system-ui, sans-serif; color: #17181C; background: #EEF1F5; min-height: 820px; display: flex; flex-wrap: wrap; padding: 0 8px 8px 0; box-sizing: border-box">
+
+<nav aria-label="Main" style="flex: 1 1 232px; max-width: 232px; padding: 14px 10px 10px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 2px 8px 12px"><img src="/_blob/5f9e6ebf7d1946ef22ac364ae2efc5a3" alt="" style="width: 26px; height: 26px"><span style="font-size: 15px; font-weight: 650">WSLPilot</span></div>
+<a href="#" style="display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 10px; margin-bottom: 8px; border-radius: 6px; background: #FFFFFF; border: 1px solid #DFE3EA; color: #5B6170; font-size: 13px; text-decoration: none"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Search or run<span style="margin-left: auto; font-size: 11px; border: 1px solid #DFE3EA; border-radius: 4px; padding: 0 5px">Ctrl K</span></a>
+<a class="nv" href="index.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Dashboard</a>
+<div class="sec">Workloads</div>
+<a class="nv" href="WSL.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg>WSL<span class="ct">3</span></a>
+<a class="nv" href="Containers.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Containers<span class="ct">3 / 5</span></a>
+<a class="nv" href="Compose.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Compose<span class="ct">2</span></a>
+<div class="sec">Data</div>
+<a class="nv" href="Volumes.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Volumes<span class="ct">4</span></a>
+<a class="nv on" href="Backups.html"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>Backups</a>
+<div class="sec">Tools</div>
+<a class="nv" href="#"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7l5 5-5 5M12 17h7"/></svg>Terminal</a>
+<a class="nv" href="#"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Tasks<span style="margin-left: auto; font-size: 11px; font-weight: 600; color: #FFFFFF; background: #2457D6; border-radius: 99px; padding: 1px 7px">1</span></a>
+<div style="flex-grow: 1; min-height: 16px"></div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px; font-size: 12px; color: #4A505E"><span style="width: 8px; height: 8px; border-radius: 50%; background: #1E7B3E"></span>WSL 3.0.3 · ready</div>
+<div style="display: flex; align-items: center; gap: 2px; padding: 0 2px">
+<a class="nv" href="Settings.html" style="flex: 1"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Settings</a>
+<a class="nv" href="DashboardDark.html" aria-label="Switch to dark appearance"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></a>
+</div>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; margin-top: 8px; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 8px; box-shadow: 0 1px 3px rgba(16,24,40,.06); display: flex; flex-direction: column">
+<header style="display: flex; align-items: center; gap: 10px; padding: 0 0 0 28px; min-height: 64px; flex-wrap: wrap">
+<div style="flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; padding: 10px 0">
+<h1 style="margin: 0; font-size: 22px; font-weight: 650">Backups</h1>
+<p style="margin: 0; font-size: 13px; color: #5B6170">2 plans · next run tonight at 02:00</p>
+</div>
+<div role="tablist" aria-label="View" style="display: inline-flex; border: 1px solid #E3E6EB; border-radius: 6px; background: #F7F8FA; padding: 2px; gap: 2px"><a role="tab" aria-selected="false" class="seg" href="Backups.html">Restore</a><a role="tab" aria-selected="true" class="seg on" href="Plans.html">Plans</a></div>
+<button type="button" class="btn pri"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New plan…</button>
+<div style="display: flex; align-self: flex-start; margin-left: 8px; border-left: 1px solid #EDEFF3"><button type="button" class="wb" aria-label="Minimize">—</button><button type="button" class="wb" aria-label="Maximize">▢</button><button type="button" class="wb" aria-label="Close">✕</button></div>
+</header>
+
+<div style="margin: 0 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 8px; background: #FCF0D9; color: #5E3A00; font-size: 13px">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>
+<span style="flex: 1; min-width: 260px">Plans only run while WSLPilot is open. Install the background agent to run them after you close it.</span>
+<button type="button" class="btn" style="border-color: #E9C988; background: #FFFBF2">Install agent</button>
+</div>
+
+<div style="flex: 1; display: flex; flex-wrap: wrap; gap: 24px; padding: 16px 28px 24px">
+<div style="flex: 1 1 300px; max-width: 360px; display: flex; flex-direction: column; gap: 10px">
+<a class="pc" href="#" style="border-color: #2457D6; box-shadow: 0 0 0 1px #2457D6">
+<div style="display: flex; align-items: center; gap: 8px"><b style="font-size: 15px">Nightly projects</b><span style="margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #1E7B3E"><span style="width: 7px; height: 7px; border-radius: 50%; background: #1E7B3E"></span>On</span></div>
+<span style="font-size: 13px; color: #4A505E">Every day at 02:00 · incremental</span>
+<div style="display: flex; gap: 6px; align-items: center"><span style="width: 22px; height: 22px; border-radius: 5px; background: #ECE8F7; color: #5B3FA8; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span><span style="font-size: 13px">gitea, vocechat</span></div>
+<div style="display: flex; align-items: center; gap: 3px"><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d" style="background: #B86E00"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span style="margin-left: 8px; font-size: 12px; color: #4A505E">last 14 runs</span></div>
+</a>
+<a class="pc" href="#">
+<div style="display: flex; align-items: center; gap: 8px"><b style="font-size: 15px">Weekly Debian</b><span style="margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #1E7B3E"><span style="width: 7px; height: 7px; border-radius: 50%; background: #1E7B3E"></span>On</span></div>
+<span style="font-size: 13px; color: #4A505E">Sundays at 03:00 · full</span>
+<div style="display: flex; gap: 6px; align-items: center"><span style="width: 22px; height: 22px; border-radius: 5px; background: #F9E3E9; color: #A3123A; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 11px">D</span><span style="font-size: 13px">Debian</span></div>
+<div style="display: flex; align-items: center; gap: 3px"><span class="d"></span><span class="d"></span><span class="d"></span><span class="d"></span><span style="margin-left: 8px; font-size: 12px; color: #4A505E">last 4 runs</span></div>
+</a>
+<a href="#" style="display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; border: 1.5px dashed #C9D0DC; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; color: #2457D6">+ New plan</a>
+</div>
+
+<section style="flex: 999 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<div style="flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px"><h2 style="margin: 0; font-size: 20px; font-weight: 650">Nightly projects</h2><span style="font-size: 13px; color: #4A505E">Next run tonight at 02:00, in 11 h</span></div>
+<button type="button" class="btn">Edit</button>
+<button type="button" class="btn" aria-label="More actions for Nightly projects">⋯</button>
+<button type="button" class="btn pri">Run now</button>
+</div>
+<div style="display: flex; flex-direction: column">
+<div class="kv" style="border-top: 0"><span>When</span><span>Every day at 02:00</span></div>
+<div class="kv"><span>What</span><span>Projects gitea and vocechat, with their 3 volumes and 2 folders</span></div>
+<div class="kv"><span>How</span><span>Incremental, a full version every Monday · running projects stop for the copy and start again</span></div>
+<div class="kv"><span>Where</span><span style="font-family: 'Cascadia Mono', Consolas, monospace; font-size: 12px">D:\Backups\WSLPilot</span></div>
+<div class="kv"><span>Keep</span><span>14 versions per project</span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h3 style="margin: 4px 0 6px; font-size: 12px; font-weight: 600; color: #5B6170; text-transform: uppercase; letter-spacing: 0.04em">Recent runs</h3>
+<div style="display: grid; grid-template-columns: 14px 110px minmax(0,1fr) 80px; gap: 10px; align-items: center; font-size: 13px; padding: 7px 0"><span style="width: 8px; height: 8px; border-radius: 50%; background: #1E7B3E"></span><span>Today 02:00</span><span style="color: #4A505E">2 projects backed up, 278 MB new</span><span style="text-align: right; color: #4A505E">48 s</span></div>
+<div style="display: grid; grid-template-columns: 14px 110px minmax(0,1fr) 80px; gap: 10px; align-items: center; font-size: 13px; padding: 7px 0; border-top: 1px solid #F0F2F5"><span style="width: 8px; height: 8px; border-radius: 50%; background: #1E7B3E"></span><span>Thu 02:00</span><span style="color: #4A505E">2 projects backed up, 140 MB new</span><span style="text-align: right; color: #4A505E">41 s</span></div>
+<div style="display: grid; grid-template-columns: 14px 110px minmax(0,1fr) 80px; gap: 10px; align-items: center; font-size: 13px; padding: 7px 0; border-top: 1px solid #F0F2F5"><span style="width: 8px; height: 8px; border-radius: 50%; background: #B86E00"></span><span>Sat 02:00</span><span style="color: #4A505E">vocechat skipped: the computer was asleep. <a href="#" style="text-decoration: none; font-weight: 600">Details</a></span><span style="text-align: right; color: #4A505E">12 s</span></div>
+</div>
+</section>
+</div>
+</main>
+</div>
+</body>
+</html>

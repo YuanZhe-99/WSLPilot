@@ -10,7 +10,7 @@
 |---|---|---|
 | WSL | 3.0.3.0（内核 6.18.54.1-1） | Windows 11 ARM64，build 26300 |
 | WSLc | 3.0.3.0（session manager 3.0.3） | Windows 11 ARM64，build 26300 |
-| MyGo | v0.8.1 | Windows 11 ARM64，build 26300 |
+| MyGo | v1.0.0-beta.11 | Windows 11 ARM64，build 26300 |
 
 ## wsl.exe
 
@@ -92,3 +92,9 @@ Fixture：`internal/wslc/testdata/3.0.3.0/`（用户名已替换为 `user`）。
 | `App.SetLocale(tag)` 立即切换界面语言，并在下次启动时保留；`""` 表示跟随系统（v0.8.0）。 | “语言”设置调用它。 |
 | `ui.Select` 显示并保存选项字符串本身；`ui.SelectBase` 允许每个选项显示自己的标签（v0.8.0）。 | `labeledSelect` 保存 `daily` 这样的取值，显示“每天”。 |
 | 自 v0.8.0 起，非活动窗口的强调色显示为灰色，并且所有按键都会到达 `HandleInput`。 | WSLPilot 没有使用 `HandleInput` 或 `ObserveInput`，无需改动。 |
+| MyGo 1.0（v1.0.0-beta.11）把即时模式的 `ui` 换成保留式、基于 signal 的引擎：视图只运行一次；`ui.Dynamic`、`ui.DynamicOn`、`ui.Show` 与属性函数跟随 signal；`style` 属性取代构建方法；测试中用 `ui.NewTester(view, w, h)` 绘制。 | `internal/gui` 已为此重写（界面 2.0，见 `gui.md`）。 |
+| 在 `Children` 函数体中读取的 signal 不会被跟踪；`mygo vet` 与 `Tester.Untracked` 会报告。视图构建期间写入 signal 属于“owned write”（`Tester.OwnedWrites`）（v1.0.0-beta.11）。 | 这类读取放进 `ui.Dynamic`/`DynamicOn`；排队的提示在 `c.Post` 中发出。`TestPagesFollowSignalRules` 检查每个页面。 |
+| `command.Palette` 在绑定之外读取主题，因此 `Tester.Untracked` 会列出 `ui/command/command.go:116`（v1.0.0-beta.11）。 | 页面规则测试忽略 MyGo 模块内部的结果。 |
+| `Element.Selected` 在元素的基础层画强调色填充；只有放在 `s.Checked(…)` 中的应用样式才能盖过它。`ui.Segmented` 用 `Surface` 画轨道，用 `Background` 画选中的分段（v1.0.0-beta.11）。 | 侧边栏的当前页面用 `s.Checked` 画出低调的胶囊；由于主题把 `Surface` 与 `Background` 都设为面板颜色，`segChoice` 给轨道使用 `colTrack`。 |
+| `ui.Button("")` 与 `ui.PrimaryButton("")` 都会在调用处添加元素；`TextInput(...).Label` 返回 `ui.Element`，因此 `Placeholder` 要放在前面；`s.Size(w, h)` 的 `h` 是 `s.Length`；`ui.Watch` 的回调参数为 `(value, previous)`（v1.0.0-beta.11）。 | 构造函数只选一次（多余的 `Button("")` 曾显示为空框）；方形尺寸用 `sq`。 |
+| v1.0.0-beta.11 的 D3D11、GL 与 Metal 渲染器仍读取 `MYGO_PARTIAL=0`。 | `internal/earlyenv` 继续设置它；1.0 是否仍需要尚未重新测试（`PLAN.md`）。 |

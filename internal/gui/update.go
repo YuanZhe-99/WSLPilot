@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	L "github.com/YuanZhe-99/WSLPilot/locales"
@@ -29,11 +30,38 @@ type updateState struct {
 	progress   float64
 	lastTry    time.Time
 
-	// The bound controls of the Updates rows, filled from the prefs once.
-	bound     bool
-	daily     bool
-	autoLabel string
-	hourLabel string
+	// The controls of the Updates rows, set from the prefs as Settings
+	// opens.
+	daily     *ui.Signal[bool]
+	autoLabel *ui.Signal[string]
+	hourLabel *ui.Signal[string]
+}
+
+// init makes the signals of the Updates rows.
+func (u *updateState) init() {
+	u.daily, u.autoLabel, u.hourLabel = ui.NewSignal(true), ui.NewSignal(""), ui.NewSignal("")
+}
+
+// autoModes are the automatic install's modes, in the order of autoLabels.
+var autoModes = []string{"", autoInstallIdle, autoInstallDaily}
+
+// autoLabels name the automatic install's modes.
+func autoLabels() []string { return []string{L.UpdAutoOff(), L.UpdAutoIdle(), L.UpdAutoDaily()} }
+
+// autoHours are the hours a daily install may run at.
+func autoHours() []string {
+	hours := make([]string, 24)
+	for h := range hours {
+		hours[h] = fmt.Sprintf("%02d:00", h)
+	}
+	return hours
+}
+
+// fromPrefs sets the Updates rows from the preferences.
+func (u *updateState) fromPrefs(p Prefs) {
+	u.daily.Set(!p.NoUpdateCheck)
+	u.autoLabel.Set(autoLabels()[max(slices.Index(autoModes, p.AutoInstall), 0)])
+	u.hourLabel.Set(autoHours()[min(max(p.AutoInstallHour, 0), 23)])
 }
 
 // autoInstallDue reports whether an automatic install may start now.
@@ -73,7 +101,6 @@ func (a *App) UpdateLoop(ctx context.Context) {
 		var lastTry time.Time
 		done := make(chan struct{})
 		a.update(func() {
-			a.loadPrefs()
 			p := a.settings.prefs
 			due = !p.NoUpdateCheck && time.Since(p.LastUpdateCheck) >= updateCheckEvery
 			found = a.upd.found != nil && !a.upd.installing && a.k.Jobs.Active() == 0
@@ -111,19 +138,19 @@ func (a *App) UpdateLoop(ctx context.Context) {
 // Side effects: records the check in the prefs; the automatic check
 // notifies once per version.
 func (a *App) checkUpdate(ctx context.Context, manual bool) {
-	a.update(func() { a.upd.checking = true })
+	a.update(func() { a.upd.checking = true; a.changed() })
 	cctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 	up, err := a.host.CheckUpdate(cctx)
 	a.update(func() {
 		a.upd.checking = false
+		defer a.changed()
 		if err != nil {
 			if manual {
 				a.notify(L.UpdCheckFailed(friendlyError(err)), true)
 			}
 			return
 		}
-		a.loadPrefs()
 		p := &a.settings.prefs
 		p.LastUpdateCheck = time.Now()
 		a.upd.found = up
@@ -148,21 +175,22 @@ func (a *App) installUpdate() {
 		return
 	}
 	a.upd.installing, a.upd.progress = true, 0
+	a.changed()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 		defer cancel()
 		err := up.Install(ctx, func(done, total int64) {
 			if total > 0 {
-				a.update(func() { a.upd.progress = float64(done) / float64(total) })
+				a.update(func() { a.upd.progress = float64(done) / float64(total); a.changed() })
 			}
 		})
 		a.update(func() {
 			if err != nil {
 				a.upd.installing = false
+				a.changed()
 				a.notify(L.UpdInstallFailed(friendlyError(err)), true)
 				return
 			}
-			a.loadPrefs()
 			a.settings.prefs.RelaunchHidden = a.hidden
 			if serr := a.k.SavePrefs(a.settings.prefs); serr != nil {
 				a.notify(friendlyError(serr), true)
@@ -175,64 +203,52 @@ func (a *App) installUpdate() {
 // updateRows are About & updates' Updates rows: the state (installing,
 // a version found with Install and restart, else the last check with
 // Check for updates), the daily check, and the automatic install.
-func (a *App) updateRows(c *ui.Context, r *rows) {
-	if !a.host.UpdatesEnabled() {
-		r.row(c, "upd", iconArrowUp, L.SetUpdates(), L.UpdUnavailable(), nil)
+func (a *App) updateRows() {
+	if a.host == nil || !a.host.UpdatesEnabled() {
+		settingRow(iconArrowUp, L.SetUpdates(), L.UpdUnavailable(), a.hit(L.SetUpdates()), nil)
 		return
 	}
-	s := &a.settings
+	st := &a.settings
 	u := &a.upd
-	switch {
-	case u.installing:
-		r.row(c, "upd", iconDownload, L.UpdInstalling(int(u.progress*100)), L.UpdInstallingAbout(), func() { ui.Spinner(c) })
-	case u.found != nil:
-		r.rowTone(c, "upd", iconDownload, L.UpdAvailable(u.found.Version), L.UpdInstalled(appVersion()), toneAccent, func() {
-			if ui.PrimaryButton(c.Key("upd-install"), L.UpdInstallRestart()).Clicked() {
-				a.installUpdate()
+	ui.Dynamic(func() {
+		a.rev.Get()
+		switch {
+		case u.installing:
+			settingRow(iconDownload, L.UpdInstalling(int(u.progress*100)), L.UpdInstallingAbout(), a.hit(L.SetUpdates()), func() { ui.Spinner() })
+		case u.found != nil:
+			settingRow(iconDownload, L.UpdAvailable(u.found.Version), L.UpdInstalled(appVersion()), func() tone { return toneAccent }, func() {
+				ui.PrimaryButton(L.UpdInstallRestart()).OnClick(a.installUpdate)
+			})
+		default:
+			about := L.UpdNeverChecked()
+			if !st.prefs.LastUpdateCheck.IsZero() {
+				about = L.UpdLastChecked(st.prefs.LastUpdateCheck.Local().Format("2006-01-02 15:04"))
 			}
-		})
-	default:
-		about := L.UpdNeverChecked()
-		if !s.prefs.LastUpdateCheck.IsZero() {
-			about = L.UpdLastChecked(s.prefs.LastUpdateCheck.Local().Format("2006-01-02 15:04"))
+			checking := u.checking
+			settingRow(iconCheck, L.UpdLatest(appVersion()), about, a.hit(L.SetUpdates()), func() {
+				ui.Button(L.UpdCheckNow()).Disabled(checking).OnClick(func() { go a.checkUpdate(context.Background(), true) })
+			})
 		}
-		r.row(c, "upd", iconCheck, L.UpdLatest(appVersion()), about, func() {
-			if ui.Button(c.Key("upd-check"), L.UpdCheckNow()).Disabled(u.checking).Clicked() {
-				go a.checkUpdate(context.Background(), true)
-			}
-		})
-	}
-	modes := []string{"", autoInstallIdle, autoInstallDaily}
-	labels := []string{L.UpdAutoOff(), L.UpdAutoIdle(), L.UpdAutoDaily()}
-	hours := make([]string, 24)
-	for h := range hours {
-		hours[h] = fmt.Sprintf("%02d:00", h)
-	}
-	if !u.bound {
-		u.bound = true
-		u.daily = !s.prefs.NoUpdateCheck
-		u.autoLabel = labels[max(slices.Index(modes, s.prefs.AutoInstall), 0)]
-		u.hourLabel = hours[min(max(s.prefs.AutoInstallHour, 0), 23)]
-	}
-	r.row(c, "upd-daily", iconRefresh, L.SetCheckDaily(), L.SetCheckDailyHelp(), func() {
-		ui.Switch(c.Key("upd-daily-sw"), &u.daily).Label(L.SetCheckDaily()).OnChange(func() {
-			s.prefs.NoUpdateCheck = !u.daily
+	})
+	settingRow(iconRefresh, L.SetCheckDaily(), L.SetCheckDailyHelp(), a.hit(L.SetCheckDaily()), func() {
+		ui.Switch(u.daily, "").Label(L.SetCheckDaily()).OnChange(func() {
+			st.prefs.NoUpdateCheck = !u.daily.Peek()
 			a.savePrefs()
 		})
 	})
-	if !u.daily {
-		return
-	}
-	r.row(c, "upd-auto", iconDownload, L.SetAutoInstall(), L.SetAutoInstallHelp(), func() {
-		ui.Select(c.Key("upd-auto-sel"), &u.autoLabel, labels).Label(L.SetAutoInstall()).Width(170).OnChange(func() {
-			s.prefs.AutoInstall = modes[max(slices.Index(labels, u.autoLabel), 0)]
-			a.savePrefs()
-		})
-		if s.prefs.AutoInstall == autoInstallDaily {
-			ui.Select(c.Key("upd-auto-hour"), &u.hourLabel, hours).Label(L.SetAutoInstall()).Width(110).OnChange(func() {
-				s.prefs.AutoInstallHour = max(slices.Index(hours, u.hourLabel), 0)
+	ui.Show(u.daily, func() {
+		settingRow(iconDownload, L.SetAutoInstall(), L.SetAutoInstallHelp(), a.hit(L.SetAutoInstall()), func() {
+			labels, hours := autoLabels(), autoHours()
+			ui.Select(u.autoLabel, labels).Label(L.SetAutoInstall()).Style(s.Width(170)).OnChange(func() {
+				st.prefs.AutoInstall = autoModes[max(slices.Index(labels, u.autoLabel.Peek()), 0)]
 				a.savePrefs()
 			})
-		}
+			ui.Show(func() bool { return u.autoLabel.Get() == labels[2] }, func() {
+				ui.Select(u.hourLabel, hours).Label(L.SetAutoInstall()).Style(s.Width(110)).OnChange(func() {
+					st.prefs.AutoInstallHour = max(slices.Index(hours, u.hourLabel.Peek()), 0)
+					a.savePrefs()
+				})
+			})
+		})
 	})
 }

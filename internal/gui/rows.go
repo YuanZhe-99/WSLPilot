@@ -1,117 +1,77 @@
 package gui
 
 import (
+	"time"
+
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-// Layout of pages built from rows (Settings, the distribution settings).
-const (
-	pageColumnW float32 = 760 // a page's column, at most
-	listRadius  float32 = 10  // a list of rows
-	rowMinH     float32 = 56  // a row
-	rowControlW float32 = 280 // a field on a row's right
-	blockIndent float32 = 62  // a block under its row, lined up with its words
-)
+// Settings rows (doc/en-us/gui.md, "Design"): Settings, a distribution's
+// settings and the WSL Containers file are groups of rows, each a title
+// and a sentence with its control at the end.
 
-// pageColumn is a page's body: it scrolls, its column centred and no wider
-// than pageColumnW.
-func pageColumn(c *ui.Context, key string, fn func()) {
-	ui.Scroll(c.Key(key)).Grow(1).FillWidth().MinHeight(0).Padding(8, 28, 28, 28).AlignItems(ui.Center).Children(func() {
-		ui.Column(c.Key(key + "-col")).FillWidth().MaxWidth(pageColumnW).Children(fn)
-	})
-}
+// focusTime is how long a setting found by search stays tinted.
+const focusTime = 2 * time.Second
 
-// pageIntro is a page's title and its one sentence on what it is for.
-func pageIntro(c *ui.Context, title, about string) {
-	ui.Text(c, title).FontSize(20).Bold().Margin(16, 0, 0, 0)
-	if about != "" {
-		muted(c, about).Margin(4, 0, 0, 0)
-	}
-}
-
-// rows adds a list's rows, a line between each; hit, when set, tells
-// whether a row is the setting a search leads to, to scroll it into view
-// and tint it.
-type rows struct {
-	n   int
-	hit func(title string) (tint, scroll bool)
-}
-
-// section is a titled group of rows: its muted head with aside on the
-// right, then its rows in one rounded list.
-func (r *rows) section(c *ui.Context, key, title string, aside func(), body func(r *rows)) {
-	t := c.Theme()
-	head := ui.Row(c.Key(key+"-head")).FillWidth().MinHeight(28).AlignItems(ui.Center).Padding(20, 4, 8, 4).Gap(gap)
-	if r.hit != nil {
-		if _, scroll := r.hit(title); scroll {
-			head.ScrollIntoView()
+// rowGroup is a titled group of rows in one card, lines between them.
+func rowGroup(title string, fn func()) ui.Element {
+	return ui.Column().Style(fill, s.Gap(sp2)).Children(func() {
+		if title != "" {
+			eyebrowText(title).Style(s.Padding(0, 4))
 		}
-	}
-	head.Children(func() {
-		ui.Text(c, title).FontSize(sizeSmall).Bold().TextColor(t.TextMuted).Grow(1)
-		if aside != nil {
-			aside()
-		}
-	})
-	bg := t.Background
-	if t.Dark {
-		bg = t.Surface
-	}
-	ui.Column(c.Key(key)).FillWidth().Radius(listRadius).Border(1, t.Border).Background(bg).Clip().Children(func() {
-		body(&rows{hit: r.hit})
+		ui.Column().Style(fill, s.Radius(radiusCard), s.BorderWidth(1), s.BorderColor(colBorder), s.Background(colPane),
+			s.Overflow(s.Clip)).Dividers(s.Rule{Width: 1, Color: colLine}).Children(fn)
 	})
 }
 
-// line draws the line above every row but the first.
-func (r *rows) line(c *ui.Context) {
-	if r.n > 0 {
-		ui.Box(c).Height(1).FillWidth().Shrink(0).Background(c.Theme().Border)
-	}
-	r.n++
-}
-
-// row is one setting: its icon in a tile (nil for none), its title, one
-// sentence, and its control on the right (nil for none).
-func (r *rows) row(c *ui.Context, key string, icon *ui.SVG, title, about string, control func()) {
-	r.rowTone(c, key, icon, title, about, toneNeutral, control)
-}
-
-// rowTone is row with its sentence in a tone (warning, danger…).
-func (r *rows) rowTone(c *ui.Context, key string, icon *ui.SVG, title, about string, k tone, control func()) {
-	t := c.Theme()
-	r.line(c)
-	e := ui.Row(c.Key(key)).FillWidth().MinHeight(rowMinH).Padding(10, 16).Gap(14).AlignItems(ui.Center)
-	if r.hit != nil {
-		if tint, scroll := r.hit(title); tint || scroll {
-			if tint {
-				e.Background(t.Accent.Alpha(0.1))
+// settingRow is one setting: an icon tile (nil for none), its title and
+// help, and its control. tint, when not nil, tints the row while it holds
+// (a changed field, a setting search found).
+func settingRow(icon *ui.SVG, title, help string, tint func() tone, control func()) ui.Element {
+	r := ui.Row().Style(fill, s.Gap(sp3), s.Padding(sp3, sp4), s.MinHeight(settingsRowH), s.Align(s.Center))
+	if tint != nil {
+		r.Style(s.Dynamic(func() s.Attr {
+			switch k := tint(); k {
+			case toneNeutral:
+				return s.Of()
+			default:
+				return s.Background(toneSoft(k).Alpha(0.6))
 			}
-			if scroll {
-				e.ScrollIntoView()
-			}
-		}
+		}))
 	}
-	e.Children(func() {
+	return r.Children(func() {
 		if icon != nil {
-			iconTile(c, icon, toneNeutral)
+			bg, ink := tileColors(tileNeutral)
+			ui.Row().Style(sq(30), s.Radius(radiusCard-1), s.Background(bg), s.TextColor(ink), s.Justify(s.Center),
+				s.Align(s.Center), s.NoShrink(true)).Children(func() {
+				ui.Icon(icon).Style(sq(15))
+			})
 		}
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, title).FontWeight(500)
-			if about != "" {
-				col := t.TextMuted
-				if k != toneNeutral {
-					col = toneColor(t, k)
-				}
-				ui.Text(c, about).FontSize(sizeSmall).TextColor(col)
+		ui.Column().Style(grow, s.Gap(2)).Children(func() {
+			ui.Text(title).Style(s.FontWeight(s.Medium))
+			if help != "" {
+				small(help)
 			}
 		})
 		if control != nil {
-			ui.Row(c).Shrink(0).Gap(8).AlignItems(ui.Center).Children(control)
+			ui.Row().Style(rowGap, s.NoShrink(true), s.MaxWidth(420)).Children(control)
 		}
 	})
 }
 
-// block is free content under the row before it, lined up with its words.
-func (r *rows) block(c *ui.Context, key string, body func()) {
-	ui.Column(c.Key(key)).FillWidth().Padding(0, 16, 14, blockIndent).Gap(8).Children(body)
+// settingBlock is a row of its own under a setting, for a wide control (a
+// path field).
+func settingBlock(fn func()) ui.Element {
+	return ui.Row().Style(fill, s.Gap(sp2), s.Padding(0, sp4, sp3, 58)).Children(fn)
+}
+
+// pageIntro is the title and sentence over a Settings section.
+func pageIntro(title, about string) ui.Element {
+	return ui.Column().Style(s.Gap(4), s.Padding(0, 0, sp2, 0)).Children(func() {
+		ui.Text(title).Style(pageTitle)
+		if about != "" {
+			muted(about)
+		}
+	})
 }

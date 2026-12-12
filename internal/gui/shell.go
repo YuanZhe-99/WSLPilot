@@ -1,11 +1,11 @@
 package gui
 
 import (
-	"runtime"
-
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/YuanZhe-99/WSLPilot/internal/jobs"
 	L "github.com/YuanZhe-99/WSLPilot/locales"
 )
 
@@ -17,333 +17,372 @@ import (
 // Returns: o with the title-bar fields set.
 func TitleBarOptions(o mygo.WindowOptions) mygo.WindowOptions {
 	o.TitleBarStyle = mygo.TitleBarHidden
-	o.TitleBarHeight = int(2*paneMargin + paneHeaderH)
+	o.TitleBarHeight = int(paneMargin + paneHeaderH)
 	o.HideWindowButtons = ownWindowButtons
 	o.Vibrancy = mygo.VibrancyMica
 	return o
 }
 
-// sidebarItem is one page in the sidebar.
-type sidebarItem struct {
-	page  string
-	icon  *ui.SVG
-	label func() string
-}
-
-// mainPages are the sidebar's pages, in order.
-var mainPages = []sidebarItem{
-	{PageDashboard, iconDashboard, L.NavDashboard},
-	{PageWSL, iconWSL, L.NavWSL},
-	{PageWSLc, iconBox, L.NavWSLc},
-	{PageCompose, iconLayers, L.NavCompose},
-	{PageVolumes, iconDatabase, L.NavVolumes},
-	{PageBackups, iconHistory, L.NavBackups},
-	{PageTerminal, iconTerminal, L.NavTerminal},
-}
+// The shell's looks.
+var (
+	windowLook = s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch))
+	sideLook   = s.Of(s.Width(sidebarWidth), s.NoShrink(true), s.Padding(sp3, sp3, sp3, sp3), s.Gap(2))
+	paneLook   = s.Of(s.Grow(1), s.MinWidth(0), s.Margin(paneMargin, paneMargin, paneMargin, 0), s.Radius(radiusCard),
+		s.Background(colPane), s.BorderWidth(1), s.BorderColor(colBorder), s.Overflow(s.Clip),
+		s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: colShadow}))
+	navLook = s.Of(row, s.Gap(10), s.Height(navRowH), s.Padding(0, 10), s.Radius(6), s.Width(s.Fill),
+		s.TextColor(colMuted2), s.Hover(s.Background(s.LightDark(s.RGBA(0, 0, 0, 0.04), s.RGBA(255, 255, 255, 0.05)))))
+	// navOn draws over Selected's accent fill: the design's quiet pill.
+	navOn = s.Checked(s.Background(colPane), s.TextColor(colInk), s.FontWeight(s.Semibold),
+		s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: colShadow}))
+	navCount  = s.Of(s.FontSize(sizeEyebrow), s.TextColor(colMuted), s.NoShrink(true))
+	headLook  = s.Of(row, s.Height(paneHeaderH), s.NoShrink(true), s.Padding(0, sp2, 0, panePadX), s.Gap(sp3))
+	bodyLook  = s.Of(s.Grow(1), s.MinHeight(0), s.Padding(0, panePadX, panePadX, panePadX), s.Gap(sp4))
+	searchBox = s.Of(row, s.Gap(sp2), s.Height(32), s.Padding(0, 10), s.Radius(6), s.Margin(sp2, 0, sp3, 0),
+		s.Background(s.LightDark(s.RGBA(255, 255, 255, 0.7), s.RGBA(255, 255, 255, 0.06))), s.BorderWidth(1),
+		s.BorderColor(colBorder), s.TextColor(colMuted), s.Width(s.Fill), s.Hover(s.BorderColor(s.Palette.BorderStrong)))
+)
 
 // View builds the window: the sidebar on the window's material and beside
-// it one pane whose header is the title bar; the Settings sheet and any
-// dialog go over everything.
-func (a *App) View(c *ui.Context) {
-	t := c.Theme()
-	if c.Vibrancy() {
-		c.Root().Background(ui.Transparent)
-	} else {
-		c.Root().Background(windowBase(t))
+// it one pane whose header is the title bar; Settings, the command palette
+// and dialogs go over everything.
+func (a *App) View() {
+	c := ui.Current()
+	a.ui = c
+	c.SetThemes(theme(false), theme(true))
+	if len(a.pending) > 0 {
+		c.Post(func() {
+			for _, t := range a.pending {
+				a.notify(t.text, t.error)
+			}
+			a.pending = nil
+		})
 	}
-	for _, m := range a.toasts {
-		if m.error {
-			c.AddToast(ui.Toast{Title: m.text, Type: "error"})
+	ui.Effect(func() {
+		if c.Vibrancy().Get() {
+			c.Root().Style(s.Background(s.Transparent))
 		} else {
-			c.Toast(m.text)
+			c.Root().Style(s.Background(colMica))
 		}
-	}
-	a.toasts = a.toasts[:0]
-	ui.Row(c.Key("shell")).Fill().AlignItems(ui.Stretch).Children(func() {
-		a.loadPrefs()
-		if a.settings.prefs.SidebarRail {
-			a.rail(c)
-		} else {
-			a.sidebar(c)
-		}
-		ui.Column(c.Key("main")).Grow(1).MinWidth(0).MinHeight(0).Padding(paneMargin, paneMargin, paneMargin, paneMargin/2).Children(func() {
-			ui.Column(c.Key("pane")).Grow(1).FillWidth().MinHeight(0).Radius(paneCorner(runtime.GOOS)).Clip().
-				Background(t.Background).Border(1, t.Border).Children(func() {
-				switch a.page {
+	})
+	ui.Row().Style(windowLook).Children(func() {
+		ui.DynamicOn(a.rail.Get, func(rail bool) {
+			if rail {
+				a.railBar()
+				return
+			}
+			a.sidebar()
+		})
+		ui.Column().Style(paneLook).Children(func() {
+			ui.DynamicOn(a.page.Get, func(page string) {
+				switch page {
 				case PageWSL:
-					a.wslView(c)
+					a.wslView()
 				case PageWSLc:
-					a.containersView(c)
+					a.containersView()
 				case PageCompose:
-					a.composeView(c)
+					a.composeView()
 				case PageVolumes:
-					a.volumesView(c)
+					a.volumesView()
 				case PageBackups:
-					a.backupsView(c)
+					a.backupsView()
 				case PageTerminal:
-					a.terminalView(c)
+					a.terminalView()
 				case PageTasks:
-					a.tasksView(c)
+					a.tasksView()
 				default:
-					a.dashboard(c)
+					a.dashboard()
 				}
 			})
 		})
 	})
-	a.settingsSheet(c)
-	a.confirmDialog(c)
+	a.settingsSheet()
+	a.commandPalette()
+	a.confirmDialog()
+	ui.Shortcut(ui.Cmd, ui.KeyK, func() { a.palette.open.Set(true) })
+	ui.Shortcut(ui.Cmd, ui.KeyComma, func() { a.openSettings(setGeneral) })
 }
 
-// sidebar is the app's name, its pages, and at the foot Tasks, the
-// appearance and Settings.
-func (a *App) sidebar(c *ui.Context) {
-	t := c.Theme()
-	ui.Column(c.Key("sidebar")).Width(sidebarWidth).Shrink(0).FillHeight().Padding(10, 10, 12, 12).Gap(2).Children(func() {
-		ui.Row(c.Key("sb-top")).Height(paneHeaderH).Shrink(0).Gap(10).Padding(0, 8).AlignItems(ui.Center).DragWindow().Children(func() {
+// sidebar is the app's name, the search field that opens the command
+// palette, and the pages in sections with their counts; at the bottom the
+// state of WSL, Settings and the appearance.
+func (a *App) sidebar() {
+	ui.Column().Style(sideLook).Children(func() {
+		ui.Row().Style(rowGap, s.Height(paneHeaderH-sp3), s.Gap(10), s.Padding(0, 6)).DragWindow().Children(func() {
 			if appIcon != nil {
-				ui.Image(c, appIcon).Size(appIconSize, appIconSize)
+				ui.Image(appIcon).Style(sq(22))
 			}
-			ui.Text(c, L.AppName()).FontSize(16).Bold().Grow(1)
-			a.foldButton(c, "sb-fold", true)
+			ui.Text(L.AppName()).Style(s.FontSize(sizeHeading), s.FontWeight(650), grow)
+			a.foldButton(true)
 		})
-		ui.Box(c).Height(6).Shrink(0)
-		for _, it := range mainPages {
-			a.navRow(c, it.page, it.icon, it.label(), nil)
-		}
-		ui.Box(c.Key("sb-space")).Grow(1).FillWidth().DragWindow()
-		n := a.k.Jobs.Active()
-		a.navRow(c, PageTasks, iconTasks, L.NavTasks(), func() {
-			if n > 0 {
-				ui.Box(c).Padding(1, 8).Radius(10).Background(t.Accent).Children(func() {
-					ui.Text(c, itoa(n)).FontSize(sizeSmall).Bold().TextColor(t.AccentText)
-				})
-			}
+		ui.ButtonBase().Label(L.PaletteOpen()).OnClick(func() { a.palette.open.Set(true) }).Style(searchBox).Children(func() {
+			ui.Icon(iconSearch).Style(sq(14))
+			ui.Text(L.PaletteOpen()).Style(grow, oneLine, s.FontSize(sizeSmall))
+			ui.Text("Ctrl K").Style(s.FontSize(11), s.Padding(1, 5), s.Radius(4), s.Background(colTrack), s.TextColor(colMuted))
 		})
-		ui.Row(c.Key("sb-foot")).Shrink(0).Gap(2).Padding(4, 0, 0, 2).AlignItems(ui.Center).Children(func() {
-			a.themeButton(c)
-			if iconButton(c, "sb-settings", iconSettings, L.NavSettings(), a.settingsOpen) {
-				a.openSettings(setGeneral)
-			}
-			ui.Box(c).Grow(1)
-			small(c, "v"+appVersion())
-		})
-	})
-}
-
-// navRow is one page in the sidebar: its icon, its name and, on the right,
-// what trail draws (a count).
-func (a *App) navRow(c *ui.Context, page string, icon *ui.SVG, label string, trail func()) {
-	t := c.Theme()
-	row := ui.ButtonBase(c.Key("nav-"+page)).Height(navRowH).FillWidth().Radius(7).Padding(0, 12).Label(label)
-	on := a.page == page
-	fg := t.Text
-	switch {
-	case on:
-		row.Background(t.Accent.Alpha(0.13))
-		fg = t.Accent
-	case row.Hovered():
-		row.Background(t.SurfaceHover)
-	}
-	row.Children(func() {
-		ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, icon).Size(navIconSize, navIconSize).TextColor(fg)
-			txt := ui.Text(c, label).TextColor(fg).SingleLine().Grow(1)
-			if on {
-				txt.FontWeight(600)
-			}
-			if trail != nil {
-				trail()
-			}
-		})
-	})
-	if row.Clicked() {
-		a.page = page
-	}
-}
-
-// themeButton cycles the appearance: the system's, light, dark.
-func (a *App) themeButton(c *ui.Context) {
-	a.loadPrefs()
-	mode := a.settings.prefs.Theme
-	icon, next := iconSunMoon, "light"
-	switch mode {
-	case "light":
-		icon, next = iconSun, "dark"
-	case "dark":
-		icon, next = iconMoon, "system"
-	}
-	if iconButton(c, "sb-theme", icon, L.SetTheme()+": "+themeLabel(mode), false) {
-		a.setTheme(next)
-	}
-}
-
-// paneHead is what the pane's header shows: the page's icon, title and one
-// line, a status pill, and the page's actions before the window buttons.
-type paneHead struct {
-	icon    *ui.SVG
-	title   string
-	sub     string
-	crumb   string // a link above the title back to the parent page
-	onCrumb func()
-	badge   func()
-	actions func()
-}
-
-// head draws the pane's header. Its title and the room after it drag the
-// window (a double click maximizes it).
-func (a *App) head(c *ui.Context, h paneHead) {
-	t := c.Theme()
-	ui.Row(c.Key("pane-head")).Height(paneHeaderH+12).Shrink(0).FillWidth().Padding(6, 8, 0, panePadX).Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Column(c.Key("pane-title")).MinWidth(0).Shrink(1).Gap(1).DragWindow().Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				if h.icon != nil && h.crumb == "" {
-					ui.Icon(c, h.icon).Size(20, 20).TextColor(t.TextMuted)
+		ui.ScrollView().Style(growY, s.Gap(2)).Children(func() {
+			a.navRow(PageDashboard, iconDashboard, L.NavDashboard(), nil)
+			navSection(L.NavWorkloads())
+			a.navRow(PageWSL, iconWSL, L.NavWSL(), func() string {
+				a.rev.Get()
+				if !a.wsl.loaded {
+					return ""
 				}
-				if h.crumb != "" {
-					link := ui.ButtonBase(c.Key("crumb")).Label(h.crumb)
-					link.Children(func() {
-						col := t.TextMuted
-						if link.Hovered() {
-							col = t.Accent
-						}
-						ui.Text(c, h.crumb).FontSize(sizeTitle).TextColor(col).SingleLine()
-					})
-					if link.Clicked() && h.onCrumb != nil {
-						h.onCrumb()
-					}
-					ui.Icon(c, iconChevron).Size(16, 16).TextColor(t.TextMuted)
-				}
-				ui.Text(c, h.title).FontSize(sizeTitle).Bold().SingleLine().Shrink(0)
+				return itoa(len(a.wsl.distros))
 			})
-			if h.badge != nil || h.sub != "" {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
-					if h.badge != nil {
-						h.badge()
-					}
-					if h.sub != "" {
-						small(c, h.sub).SingleLine().Shrink(1).MinWidth(0).Tooltip(h.sub)
-					}
-				})
-			}
+			a.navRow(PageWSLc, iconBox, L.NavWSLc(), func() string {
+				a.rev.Get()
+				if !a.ctr.loaded {
+					return ""
+				}
+				run, all := a.ctr.counts()
+				return itoa(run) + " / " + itoa(all)
+			})
+			a.navRow(PageCompose, iconLayers, L.NavCompose(), func() string {
+				a.rev.Get()
+				if !a.cmp.loaded {
+					return ""
+				}
+				return itoa(len(a.cmp.projects))
+			})
+			navSection(L.NavData())
+			a.navRow(PageVolumes, iconDatabase, L.NavVolumes(), nil)
+			a.navRow(PageBackups, iconHistory, L.NavBackups(), nil)
+			navSection(L.NavTools())
+			a.navRow(PageTerminal, iconTerminal, L.NavTerminal(), func() string {
+				a.rev.Get()
+				if n := len(a.term.sessions); n > 0 {
+					return itoa(n)
+				}
+				return ""
+			})
+			a.navTasks()
 		})
-		ui.Box(c.Key("pane-drag")).Grow(1).FillHeight().DragWindow()
-		if h.actions != nil {
-			ui.Row(c.Key("pane-actions")).Gap(8).Shrink(0).AlignItems(ui.Center).Children(h.actions)
-		}
-		a.windowButtons(c, "win", false)
+		a.sidebarFooter()
 	})
 }
 
-// body is the pane's content under its header, padded; it fills the rest.
-func body(c *ui.Context, fn func()) ui.Element {
-	return ui.Column(c.Key("pane-body")).Grow(1).FillWidth().MinHeight(0).Padding(12, panePadX, panePadX, panePadX).Gap(16).Children(fn)
-}
-
-// scrollBody is body that scrolls.
-func scrollBody(c *ui.Context, fn func()) ui.Element {
-	return ui.Scroll(c.Key("pane-scroll")).Grow(1).FillWidth().MinHeight(0).Padding(12, panePadX, panePadX, panePadX).Gap(16).Children(fn)
-}
-
-// windowButtons are minimize, maximize or restore, and close on Windows,
-// after a separator at the end of the header; over the Settings sheet's
-// dimming (onScrim) they have light glyphs and no separator.
-func (a *App) windowButtons(c *ui.Context, key string, onScrim bool) {
-	if !ownWindowButtons || a.host == nil {
-		return
-	}
-	t := c.Theme()
-	button := func(name string, glyph *ui.SVG, label string) ui.Element {
-		b := ui.ButtonBase(c.Key(key+"-"+name)).Size(winButtonW, winButtonH).Radius(6).Center().Shrink(0).Label(label)
-		fg, hover := t.TextMuted, t.SurfaceHover
-		if onScrim {
-			fg, hover = scrimGlyph, scrimHover
-		}
-		switch {
-		case b.Hovered() && name == "close":
-			b.Background(closeHover)
-			fg = closeHoverText
-		case b.Hovered():
-			b.Background(hover)
-			if !onScrim {
-				fg = t.Text
-			}
-		}
-		b.Children(func() { ui.Icon(c, glyph).Size(winGlyph, winGlyph).TextColor(fg) })
-		return b
-	}
-	if !onScrim {
-		ui.Box(c).Size(1, 18).Shrink(0).Margin(0, 4).Background(t.Border)
-	}
-	if button("min", winMinimize, L.WindowMinimize()).Tooltip(L.WindowMinimize()).Clicked() {
-		a.host.Window(WindowMinimize)
-	}
-	glyph, label := winMaximize, L.WindowMaximize()
-	if a.host.Maximized() {
-		glyph, label = winRestore, L.WindowRestore()
-	}
-	if button("max", glyph, label).MaximizeButton().Clicked() {
-		a.host.Window(WindowToggleMaximize)
-	}
-	if button("close", winClose, L.WindowClose()).Tooltip(L.WindowClose()).Clicked() {
-		a.host.Window(WindowClose)
-	}
-}
-
-// foldButton folds the sidebar to its icons (fold) or unfolds it, and
-// keeps the choice (settings.json "sidebarRail").
-func (a *App) foldButton(c *ui.Context, key string, fold bool) {
+// foldButton folds the sidebar to its icons (fold) or shows it again,
+// and keeps the choice.
+func (a *App) foldButton(fold bool) {
 	label := L.SidebarFold()
 	if !fold {
 		label = L.SidebarUnfold()
 	}
-	if iconButton(c, key, iconSidebar, label, false) {
+	iconButton(iconSidebar, label, func() {
+		a.rail.Set(fold)
 		a.settings.prefs.SidebarRail = fold
 		a.savePrefs()
-	}
+	}).Tooltip(label)
 }
 
-// rail is the sidebar folded to its icons: unfold, the pages, and at the
-// foot Tasks, the appearance and Settings; names are in the tooltips.
-func (a *App) rail(c *ui.Context) {
-	ui.Column(c.Key("rail")).Width(railWidth).Shrink(0).FillHeight().Padding(10, 0, 12, 0).Gap(4).AlignItems(ui.Center).Children(func() {
-		ui.Row(c.Key("rail-top")).Height(paneHeaderH).Shrink(0).FillWidth().Justify(ui.Center).AlignItems(ui.Center).DragWindow().Children(func() {
-			a.foldButton(c, "rail-unfold", false)
+// railBar is the sidebar folded to its icons: unfold, the pages, and at
+// the bottom Tasks and Settings.
+func (a *App) railBar() {
+	ui.Column().Style(s.Width(railWidth), s.NoShrink(true), s.Height(s.Fill), s.Padding(sp3, 0), s.Gap(4), s.Align(s.Center)).Children(func() {
+		ui.Row().Style(s.Height(paneHeaderH-sp3), fill, s.Justify(s.Center), s.Align(s.Center)).DragWindow().Children(func() {
+			a.foldButton(false)
 		})
-		ui.Box(c).Height(6).Shrink(0)
-		for _, it := range mainPages {
-			a.railRow(c, it.page, it.icon, it.label(), 0)
+		for _, it := range []struct {
+			page  string
+			icon  *ui.SVG
+			label string
+		}{{PageDashboard, iconDashboard, L.NavDashboard()}, {PageWSL, iconWSL, L.NavWSL()}, {PageWSLc, iconBox, L.NavWSLc()},
+			{PageCompose, iconLayers, L.NavCompose()}, {PageVolumes, iconDatabase, L.NavVolumes()}, {PageBackups, iconHistory, L.NavBackups()},
+			{PageTerminal, iconTerminal, L.NavTerminal()}, {PageTasks, iconTasks, L.NavTasks()}} {
+			ui.ButtonBase().Label(it.label).Tooltip(it.label).OnClick(func() { a.show(it.page) }).Style(sq(railButton), s.Radius(6),
+				s.Justify(s.Center), s.Align(s.Center), s.TextColor(colMuted), s.Hover(s.Background(colHover)),
+				s.Checked(s.Background(colPane), s.TextColor(colAccent), s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: colShadow}))).Children(func() {
+				ui.Icon(it.icon).Style(sq(navIconSize))
+			}).Selected(func() bool { return a.page.Get() == it.page })
 		}
-		ui.Box(c.Key("rail-space")).Grow(1).FillWidth().DragWindow()
-		a.railRow(c, PageTasks, iconTasks, L.NavTasks(), a.k.Jobs.Active())
-		a.themeButton(c)
-		if iconButton(c, "rail-settings", iconSettings, L.NavSettings(), a.settingsOpen) {
-			a.openSettings(setGeneral)
-		}
-
+		ui.Box().Style(growY, fill).DragWindow()
+		iconButton(iconSettings, L.NavSettings(), func() { a.openSettings(setGeneral) })
+		a.themeButton()
 	})
 }
 
-// railRow is one page in the rail: its icon, with a count of running jobs
-// for Tasks, its name in the tooltip.
-func (a *App) railRow(c *ui.Context, page string, icon *ui.SVG, label string, count int) {
-	t := c.Theme()
-	b := ui.ButtonBase(c.Key("nav-"+page)).Size(railButton, railButton).Radius(8).Center().Shrink(0).Label(label).Tooltip(label)
-	fg := t.TextMuted
-	switch {
-	case a.page == page:
-		b.Background(t.Accent.Alpha(0.13))
-		fg = t.Accent
-	case b.Hovered():
-		b.Background(t.SurfaceHover)
-	}
-	b.Children(func() {
-		ui.Icon(c, icon).Size(navIconSize+2, navIconSize+2).TextColor(fg)
-		if count > 0 {
-			ui.Text(c, itoa(count)).FontSize(10).Bold().TextColor(t.AccentText).
-				Absolute().Right(1).Top(1).Padding(0, 4).Radius(7).Background(t.Accent)
+// navSection is a section title in the sidebar.
+func navSection(title string) {
+	ui.Text(title).Style(eyebrow, s.Padding(sp4, 10, 6, 10))
+}
+
+// navRow is a page in the sidebar; count, when not nil, gives the number
+// shown at its end ("" for none).
+func (a *App) navRow(page string, icon *ui.SVG, label string, count func() string) {
+	ui.ButtonBase().Label(label).OnClick(func() { a.show(page) }).Style(navLook, navOn).Children(func() {
+		ui.Icon(icon).Style(sq(navIconSize), s.Dynamic(func() s.Attr {
+			if a.page.Get() == page {
+				return s.TextColor(colAccent)
+			}
+			return s.TextColor(colMuted)
+		}))
+		ui.Text(label).Style(grow, oneLine)
+		if count != nil {
+			ui.Text(count).Style(navCount)
 		}
-	})
-	if b.Clicked() {
-		a.page = page
+	}).Selected(func() bool { return a.page.Get() == page })
+}
+
+// navTasks is the Tasks row, with an accent badge while jobs run.
+func (a *App) navTasks() {
+	running := func() int {
+		a.jobRev.Get()
+		return a.k.Jobs.Active()
 	}
+	ui.ButtonBase().Label(L.NavTasks()).OnClick(func() { a.show(PageTasks) }).Style(navLook, navOn).Selected(func() bool { return a.page.Get() == PageTasks }).Children(func() {
+		ui.Icon(iconTasks).Style(sq(navIconSize), s.TextColor(colMuted))
+		ui.Text(L.NavTasks()).Style(grow, oneLine)
+		ui.Show(func() bool { return running() > 0 }, func() {
+			ui.Text(func() string { return itoa(running()) }).Style(s.FontSize(11), s.FontWeight(s.Bold), s.Padding(1, 7),
+				s.Radius(999), s.Background(colAccent), s.TextColor(colOnAccent))
+		})
+	})
+}
+
+// sidebarFooter shows whether WSL is ready, and opens Settings and
+// switches the appearance.
+func (a *App) sidebarFooter() {
+	ui.Column().Style(s.Gap(2), s.Padding(sp2, 0, 0, 0), s.BorderWidth(1, 0, 0, 0), s.BorderColor(colBorder)).Children(func() {
+		ui.Dynamic(func() {
+			a.rev.Get()
+			text, k := L.DashChecking(), toneNeutral
+			if r := a.report; r != nil && !a.probing {
+				switch {
+				case r.HasWSL():
+					text, k = L.SideReady(r.WSL.WSL), toneGood
+				default:
+					text, k = L.DashWSLMissing(), toneBad
+				}
+			}
+			ui.Row().Style(rowGap, s.Padding(6, 10), s.Gap(sp2)).Children(func() {
+				dot(k)
+				ui.Text(text).Style(textSmall, oneLine)
+			})
+		})
+		ui.Row().Style(rowGap, s.Gap(2)).Children(func() {
+			ui.ButtonBase().Label(L.NavSettings()).OnClick(func() { a.openSettings(setGeneral) }).Style(navLook, grow).Children(func() {
+				ui.Icon(iconSettings).Style(sq(navIconSize), s.TextColor(colMuted))
+				ui.Text(L.NavSettings()).Style(grow, oneLine)
+			})
+			a.themeButton()
+		})
+	})
+}
+
+// themeButton cycles the appearance: system, light, dark.
+func (a *App) themeButton() {
+	icon := func() *ui.SVG {
+		a.settings.theme.Get()
+		switch a.settings.prefs.Theme {
+		case "light":
+			return iconSun
+		case "dark":
+			return iconMoon
+		}
+		return iconSunMoon
+	}
+	ui.Button("").Label(L.SetTheme()).Tooltip(func() string {
+		a.settings.theme.Get()
+		return L.SetTheme() + ": " + themeLabel(a.settings.prefs.Theme)
+	}).Style(s.Padding(7), s.Background(s.Transparent), s.BorderWidth(0), s.Hover(s.Background(colHover))).OnClick(func() {
+		a.loadPrefs()
+		next := map[string]string{"system": "light", "light": "dark", "dark": "system"}[a.settings.prefs.Theme]
+		if next == "" {
+			next = "light"
+		}
+		a.setTheme(next)
+	}).Children(func() {
+		ui.Icon(icon).Style(sq(16), s.TextColor(colMuted2))
+	})
+}
+
+// paneHead is what a page's header shows: a breadcrumb (crumb and onCrumb)
+// or the title with a line under it, and the page's actions.
+type paneHead struct {
+	crumb   string
+	onCrumb func()
+	title   string
+	sub     func() string
+	actions func()
+}
+
+// head draws a page's header: the title bar of the window. Empty parts of
+// it drag the window, and on Windows the window buttons end it.
+func (a *App) head(h paneHead) {
+	ui.Row().Style(headLook).DragWindow().Children(func() {
+		ui.Column().Style(grow, s.Gap(2)).Children(func() {
+			if h.crumb != "" {
+				ui.Row().Style(rowGap, s.Gap(6)).Children(func() {
+					link(h.crumb, h.onCrumb)
+					ui.Icon(iconChevron).Style(sq(12), s.TextColor(colMuted))
+				})
+			}
+			ui.Text(h.title).Style(pageTitle, oneLine)
+			if h.sub != nil && h.crumb == "" {
+				ui.Text(h.sub).Style(textSmall, oneLine)
+			}
+		})
+		if h.actions != nil {
+			ui.Row().Style(rowGap, s.NoShrink(true)).Children(h.actions)
+		}
+		a.windowButtons()
+	})
+}
+
+// body is a page's content under its header; scroll makes it scroll.
+func body(scroll bool, fn func()) ui.Element {
+	if scroll {
+		return ui.ScrollView().Style(bodyLook).Children(fn)
+	}
+	return ui.Column().Style(bodyLook).Children(fn)
+}
+
+// windowButtons are minimize, maximize and close, drawn on Windows where
+// the title bar is hidden.
+func (a *App) windowButtons() {
+	if !ownWindowButtons || a.host == nil {
+		return
+	}
+	c := ui.Current()
+	btn := func(glyph func() *ui.SVG, label func() string, closeBtn bool, op WindowOp) ui.Element {
+		hover := s.Hover(s.Background(colHover), s.TextColor(colInk))
+		if closeBtn {
+			hover = s.Hover(s.Background(colCloseHover), s.TextColor(colWhite))
+		}
+		return ui.ButtonBase().Label(label).Tooltip(label).OnClick(func() { a.host.Window(op) }).Style(
+			s.Size(winButtonW, s.Length(winButtonH)), s.Radius(6), s.Justify(s.Center), s.Align(s.Center), s.NoShrink(true),
+			s.TextColor(colMuted), hover).Children(func() {
+			ui.Icon(glyph).Style(sq(winGlyph))
+		})
+	}
+	ui.Box().Style(s.Size(1, s.Length(18)), s.NoShrink(true), s.Margin(0, 4), s.Background(colBorder))
+	btn(func() *ui.SVG { return winMinimize }, L.WindowMinimize, false, WindowMinimize)
+	btn(func() *ui.SVG {
+		c.Size().Get()
+		if a.host.Maximized() {
+			return winRestore
+		}
+		return winMaximize
+	}, func() string {
+		c.Size().Get()
+		if a.host.Maximized() {
+			return L.WindowRestore()
+		}
+		return L.WindowMaximize()
+	}, false, WindowToggleMaximize).MaximizeButton()
+	btn(func() *ui.SVG { return winClose }, L.WindowClose, true, WindowClose)
+}
+
+// jobTone is the tone of a job's state.
+func jobTone(st jobs.State) (string, tone) {
+	switch st {
+	case jobs.Running:
+		return L.JobStateRunning(), toneAccent
+	case jobs.Failed:
+		return L.JobStateFailed(), toneBad
+	case jobs.Cancelled:
+		return L.JobStateCancelled(), toneNeutral
+	}
+	return L.JobStateDone(), toneGood
 }
